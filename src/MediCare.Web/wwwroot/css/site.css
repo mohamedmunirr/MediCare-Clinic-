@@ -807,3 +807,10 @@ label.it{cursor:pointer}
 .it.now {
     border: 1.5px solid var(--blue);
 }
+
+/* Doctor schedule: editable working hours */
+.wh-row { flex-wrap: nowrap; }
+.wh-times { display: flex; align-items: center; gap: 6px; }
+.wh-times .inp { margin: 0; padding: 8px 10px; width: 110px; border-radius: 12px; }
+.wh-times .inp:disabled { opacity: .45; }
+@media (max-width: 520px) { .wh-row { flex-wrap: wrap; } }

@@ -1,4 +1,4 @@
-@model MediCare.Web.ViewModels.DoctorScheduleViewModel
+﻿@model MediCare.Web.ViewModels.DoctorScheduleViewModel
 @using MediCare.Data.Enums
 @inject MediCare.Services.Contracts.Common.IClinicClock Clock
 @{
@@ -52,6 +52,10 @@
 @if (TempData["DashboardMessage"] != null)
 {
     <div class="alert ok" role="status" style="margin-top:16px;">@TempData["DashboardMessage"]</div>
+}
+@if (TempData["ScheduleError"] != null)
+{
+    <div class="alert err" role="alert" style="margin-top:16px;">@TempData["ScheduleError"]</div>
 }
 
 <div class="kgrid">
@@ -235,46 +239,82 @@
 
     <div style="display:grid; gap:20px; align-content:start;">
         <div class="card">
-            <h3 style="font-size:22px;">Working hours</h3>
-            <div class="list">
-                @foreach (var day in Enum.GetValues<DayOfWeek>())
-                {
-                    var item = weeklyMap.GetValueOrDefault(day);
-                    var isOff = item is null || item.IsOff;
-
-                    <div class="it">
-                        <div>
-                            <b>@day</b>
-                            <small>
-                                @(isOff
-                                    ? "Day off"
-                                    : $"{item!.From:hh\\:mm} – {item.To:hh\\:mm}")
-                            </small>
-                        </div>
-                        <div class="sp">
-                            <span class="ui-status @(isOff ? "" : "ui-status--active")">
-                                @(isOff ? "Off" : "Open")
-                            </span>
-                        </div>
-                    </div>
-                }
+            <div class="row-head" style="margin-bottom:6px;">
+                <h3 style="font-size:22px;">Working hours</h3>
             </div>
+
+            <form asp-controller="Schedule" asp-action="SaveHours" method="post" id="hoursForm">
+                <label class="lbl" for="slotMinutes">Slot length</label>
+                <select class="inp" id="slotMinutes" name="SlotMinutes">
+                    @foreach (var m in new[] { 10, 15, 20, 30, 45, 60 })
+                    {
+                        <option value="@m" selected="@(m == Model.Schedule.SlotMinutes)">@m minutes</option>
+                    }
+                </select>
+
+                <div class="list">
+                    @{ var di = 0; }
+                    @foreach (var day in Enum.GetValues<DayOfWeek>())
+                    {
+                        var item = weeklyMap.GetValueOrDefault(day);
+                        var isOff = item is null || item.IsOff;
+                        var hasTimes = item is not null && item.To > item.From;
+                        var fromVal = hasTimes ? item!.From : new TimeSpan(9, 0, 0);
+                        var toVal = hasTimes ? item!.To : new TimeSpan(17, 0, 0);
+                        var fromStr = fromVal.ToString(@"hh\:mm");
+                        var toStr = toVal.ToString(@"hh\:mm");
+
+                        <div class="it wh-row" data-wh-row>
+                            <input type="hidden" name="Days[@di].Day" value="@((int)day)" />
+                            <div style="min-width:92px;">
+                                <b>@day</b>
+                                <small data-wh-state>@(isOff ? "Day off" : "Open")</small>
+                            </div>
+                            <div class="wh-times">
+                                <input class="inp" type="time" step="60"
+                                       name="Days[@di].From" value="@fromStr"
+                                       aria-label="@day start" data-wh-time disabled="@isOff" />
+                                <span>–</span>
+                                <input class="inp" type="time" step="60"
+                                       name="Days[@di].To" value="@toStr"
+                                       aria-label="@day end" data-wh-time disabled="@isOff" />
+                            </div>
+                            <div class="sp">
+                                <input type="checkbox" class="sw" role="switch"
+                                       name="Days[@di].IsOpen" value="true"
+                                       checked="@(!isOff)" aria-label="@day open" data-wh-switch />
+                                <input type="hidden" name="Days[@di].IsOpen" value="false" />
+                            </div>
+                        </div>
+                        di++;
+                    }
+                </div>
+
+                <button type="submit" class="btn dark" style="margin-top:14px;">Save working hours</button>
+                <p class="muted" style="font-size:12px; margin-top:10px;">
+                    Patients can only book slots inside these hours. Existing appointments are not changed.
+                </p>
+            </form>
         </div>
 
         <div class="card">
             <h3 style="font-size:22px;">Vacation days</h3>
-            @if (!Model.Schedule.Vacations.Any())
-            {
-                <div class="list">
-                    <div class="it">
-                        <div>
-                            <b>No blocked dates</b>
-                            <small>All scheduled working days are open for patient booking.</small>
-                        </div>
+
+            <form asp-controller="Schedule" asp-action="AddVacation" method="post">
+                <div class="dgrid2" style="grid-template-columns:1fr 1fr; margin-top:10px;">
+                    <div>
+                        <label class="lbl" for="vf">From</label>
+                        <input class="inp" id="vf" name="from" type="date" min="@todayClinic.ToString("yyyy-MM-dd")" required />
+                    </div>
+                    <div>
+                        <label class="lbl" for="vt">To</label>
+                        <input class="inp" id="vt" name="to" type="date" min="@todayClinic.ToString("yyyy-MM-dd")" required />
                     </div>
                 </div>
-            }
-            else
+                <button type="submit" class="btn dark" style="margin-top:12px;">Block these days</button>
+            </form>
+
+            @if (Model.Schedule.Vacations.Any())
             {
                 <div class="list">
                     @foreach (var vac in Model.Schedule.Vacations)
@@ -285,15 +325,47 @@
                                 <small>Blocked from patient booking</small>
                             </div>
                             <div class="sp">
-                                <span class="badge b-p">Blocked</span>
+                                <form asp-controller="Schedule" asp-action="RemoveVacation" method="post">
+                                    <input type="hidden" name="id" value="@vac.Id" />
+                                    <button type="submit" class="btn danger sm">Remove</button>
+                                </form>
                             </div>
                         </div>
                     }
                 </div>
             }
+
             <p class="muted" style="font-size:12px; margin-top:12px;">
-                Blocked days automatically disappear from the patient booking calendar.
+                Blocked days disappear from the patient booking calendar.
             </p>
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        (function () {
+            // Hours rows: the switch enables/disables the time inputs.
+            document.querySelectorAll('[data-wh-row]').forEach(function (row) {
+                var sw = row.querySelector('[data-wh-switch]');
+                var state = row.querySelector('[data-wh-state]');
+                var times = row.querySelectorAll('[data-wh-time]');
+                function sync() {
+                    times.forEach(function (t) { t.disabled = !sw.checked; });
+                    state.textContent = sw.checked ? 'Open' : 'Day off';
+                }
+                sw.addEventListener('change', sync);
+                sync();
+            });
+
+            // Vacation range: keep "To" >= "From".
+            var vf = document.getElementById('vf'), vt = document.getElementById('vt');
+            if (vf && vt) {
+                vf.addEventListener('change', function () {
+                    vt.min = vf.value || vt.min;
+                    if (vt.value && vt.value < vf.value) vt.value = vf.value;
+                });
+            }
+        })();
+    </script>
+}
