@@ -1,93 +1,478 @@
 ﻿@model MediCare.Web.ViewModels.CreatePrescriptionViewModel
-
 @{
     ViewData["Title"] = "Create Prescription";
+
+    var patientId = ViewBag.PatientId is int pid ? pid : 0;
+    var patientName = ViewBag.PatientName as string;
+    var diagnosis = ViewBag.Diagnosis as string;
+
+    if (Model.Items is null || Model.Items.Count == 0)
+    {
+        Model.Items = new List<MediCare.Web.ViewModels.PrescriptionItemInputModel>
+        {
+            new()
+        };
+    }
+
+    string GetInitials(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "PT";
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 1) return parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant();
+        return $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[^1][0])}";
+    }
 }
 
-<div class="page-heading">
-    <div>
-        <span class="page-eyebrow">DOCTOR SPACE</span>
-        <h1>Create Prescription</h1>
-        <p class="muted">Add medication details for your patient.</p>
+<style>
+    #p-rx-create .dhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+    #p-rx-create .dhead h1 { font-family: Georgia, serif; font-size: clamp(32px, 4vw, 48px); margin: 6px 0 0; line-height: 1.05; }
+    #p-rx-create .rx-layout { display: grid; grid-template-columns: 1.35fr 1fr; gap: 20px; margin-top: 20px; align-items: start; }
+    @@media (max-width: 960px) { #p-rx-create .rx-layout { grid-template-columns: 1fr; } }
+    #p-rx-create .rx-item {
+        background: var(--field);
+        border-radius: 22px;
+        padding: 16px 18px;
+        margin-top: 14px;
+    }
+    #p-rx-create .rx-item-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+    }
+    #p-rx-create .rx-item-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    @@media (max-width: 560px) {
+        #p-rx-create .rx-item-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+    #p-rx-create .rx-item .inp,
+    #p-rx-create .rx-side .inp,
+    #p-rx-create .rx-side textarea {
+        width: 100%;
+        min-width: 0;
+        border: 1px solid var(--line);
+        background: var(--paper);
+        border-radius: 14px;
+        padding: 11px 14px;
+        font: inherit;
+        color: var(--text);
+        margin: 4px 0 0;
+    }
+    #p-rx-create .rx-side .inp,
+    #p-rx-create .rx-side textarea {
+        background: var(--field);
+        border-color: transparent;
+    }
+    #p-rx-create .rx-side textarea { resize: vertical; min-height: 92px; }
+
+    #p-rx-create .valid-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    #p-rx-create .valid-pill {
+        border: 0;
+        border-radius: 999px;
+        padding: 6px 12px;
+        font-size: 12px;
+        font-weight: 700;
+        background: var(--field);
+        color: var(--muted);
+        cursor: pointer;
+    }
+    #p-rx-create .valid-pill.on,
+    #p-rx-create .valid-pill:hover { background: var(--mist); color: var(--blue); }
+
+    #p-rx-create .rx-preview { padding: 26px; }
+    #p-rx-create .rx-brand { display: flex; align-items: center; gap: 8px; font: 700 18px Georgia, serif; color: var(--ink); }
+    #p-rx-create .rx-brand i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); }
+    #p-rx-create .rx-hr { border: 0; border-top: 2px solid var(--blue); margin: 14px 0; }
+    #p-rx-create .field-validation-error { display: block; color: var(--err-t); font-size: 12px; font-weight: 600; margin-top: 4px; }
+    #p-rx-create .validation-summary-errors ul { margin: 0; padding-left: 18px; }
+    #p-rx-create .validation-summary-valid { display: none; }
+</style>
+
+<section id="p-rx-create">
+    <div class="dhead">
+        <div>
+            @if (patientId > 0)
+            {
+                <a class="back" asp-controller="MyPatients" asp-action="Index" asp-route-patientId="@patientId">← Back to patient</a>
+            }
+            else
+            {
+                <a class="back" asp-controller="MyPatients" asp-action="Index">← Back to patients</a>
+            }
+            <div class="eyebrow" style="margin-top:8px;">PRESCRIPTION · RECORD #@Model.MedicalRecordId</div>
+            <h1>Create prescription.</h1>
+        </div>
+        <div class="xa">
+            @if (patientId > 0)
+            {
+                <a asp-controller="MyPatients" asp-action="Index" asp-route-patientId="@patientId" class="btn out">Cancel</a>
+            }
+            else
+            {
+                <a asp-controller="MyPatients" asp-action="Index" class="btn out">Cancel</a>
+            }
+            <button type="submit" form="rx-form" class="btn dark">Save prescription</button>
+        </div>
     </div>
-</div>
 
-<div class="card">
-    <form asp-action="Create" method="post">
+    <div class="it" style="margin-top:18px;">
+        <span class="pa a0">@GetInitials(patientName)</span>
+        <div>
+            <b>@(string.IsNullOrWhiteSpace(patientName) ? $"Patient #{patientId}" : patientName)</b>
+            <small>
+                Medical Record #@Model.MedicalRecordId
+                @if (!string.IsNullOrWhiteSpace(diagnosis))
+                {
+                    <text> · Diagnosis: @diagnosis</text>
+                }
+            </small>
+        </div>
+        <div class="sp">
+            <span class="badge b-c" id="med-count-badge">@Model.Items.Count @(Model.Items.Count == 1 ? "medication" : "medications")</span>
+        </div>
+    </div>
+
+    <form id="rx-form"
+          asp-controller="DoctorPrescriptions"
+          asp-action="Create"
+          asp-route-patientId="@patientId"
+          method="post">
         @Html.AntiForgeryToken()
-
         <input type="hidden" asp-for="MedicalRecordId" />
 
-        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+        <div asp-validation-summary="ModelOnly" class="alert err" style="margin-top:16px;"></div>
 
-        <div class="mb-3">
-            <label asp-for="ValidDays" class="form-label">
-                Prescription Validity (Days)
-            </label>
-            <input asp-for="ValidDays" class="form-control" type="number" min="1" max="365" />
-            <span asp-validation-for="ValidDays" class="text-danger"></span>
-        </div>
-
-        <div class="mb-3">
-            <label asp-for="Notes" class="form-label">
-                Notes
-            </label>
-            <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
-        </div>
-
-        <hr />
-
-        <h4>Medication</h4>
-
-        @for (var i = 0; i < Model.Items.Count; i++)
-        {
-            <div class="border rounded p-3 mb-3">
-
-                <h5>Medication @(i + 1)</h5>
-
-                <div class="mb-3">
-                    <label asp-for="Items[i].Medication" class="form-label">
-                        Medication Name
-                    </label>
-                    <input asp-for="Items[i].Medication" class="form-control" />
-                    <span asp-validation-for="Items[i].Medication" class="text-danger"></span>
+        <div class="rx-layout">
+            <!-- العمود الأيسر: قائمة الأدوية -->
+            <div class="card">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <div>
+                        <h3 style="font-size:22px; margin:0;">Medications</h3>
+                        <small class="muted">Add one or more medications with dosage and duration.</small>
+                    </div>
+                    <button type="button" id="add-med-btn" class="btn soft sm">+ Add medication</button>
                 </div>
 
-                <div class="mb-3">
-                    <label asp-for="Items[i].Dosage" class="form-label">
-                        Dosage
-                    </label>
-                    <input asp-for="Items[i].Dosage" class="form-control" />
-                    <span asp-validation-for="Items[i].Dosage" class="text-danger"></span>
-                </div>
+                <span asp-validation-for="Items" class="field-validation-error"></span>
 
-                <div class="mb-3">
-                    <label asp-for="Items[i].Frequency" class="form-label">
-                        Frequency
-                    </label>
-                    <input asp-for="Items[i].Frequency" class="form-control" />
-                    <span asp-validation-for="Items[i].Frequency" class="text-danger"></span>
-                </div>
+                <div id="med-items-list">
+                    @for (var i = 0; i < Model.Items.Count; i++)
+                    {
+                        <div class="rx-item" data-index="@i">
+                            <div class="rx-item-head">
+                                <span class="eyebrow rx-item-title">MEDICATION #@(i + 1)</span>
+                                <button type="button"
+                                        class="no rx-remove-btn"
+                                        style="background:none; border:0; padding:2px 6px; @(Model.Items.Count <= 1 ? "display:none;" : "")"
+                                        onclick="removeMedicationRow(this)">
+                                    Remove
+                                </button>
+                            </div>
 
-                <div class="mb-3">
-                    <label asp-for="Items[i].DurationDays" class="form-label">
-                        Duration (Days)
-                    </label>
-                    <input asp-for="Items[i].DurationDays" class="form-control" type="number" min="1" max="365" />
-                    <span asp-validation-for="Items[i].DurationDays" class="text-danger"></span>
-                </div>
+                            <div class="rx-item-grid">
+                                <div>
+                                    <label class="lbl" for="Items_@(i)__Medication">Medication</label>
+                                    <input class="inp rx-med-name"
+                                           id="Items_@(i)__Medication"
+                                           name="Items[@i].Medication"
+                                           value="@Model.Items[i].Medication"
+                                           placeholder="e.g. Atorvastatin"
+                                           required />
+                                    <span asp-validation-for="Items[i].Medication"></span>
+                                </div>
 
+                                <div>
+                                    <label class="lbl" for="Items_@(i)__Dosage">Dosage</label>
+                                    <input class="inp rx-med-dosage"
+                                           id="Items_@(i)__Dosage"
+                                           name="Items[@i].Dosage"
+                                           value="@Model.Items[i].Dosage"
+                                           placeholder="e.g. 20 mg"
+                                           required />
+                                    <span asp-validation-for="Items[i].Dosage"></span>
+                                </div>
+
+                                <div>
+                                    <label class="lbl" for="Items_@(i)__Frequency">Frequency</label>
+                                    <input class="inp rx-med-freq"
+                                           id="Items_@(i)__Frequency"
+                                           name="Items[@i].Frequency"
+                                           value="@Model.Items[i].Frequency"
+                                           placeholder="e.g. Twice daily"
+                                           required />
+                                    <span asp-validation-for="Items[i].Frequency"></span>
+                                </div>
+
+                                <div>
+                                    <label class="lbl" for="Items_@(i)__DurationDays">Duration (days)</label>
+                                    <input class="inp rx-med-days"
+                                           id="Items_@(i)__DurationDays"
+                                           name="Items[@i].DurationDays"
+                                           type="number"
+                                           min="1"
+                                           max="365"
+                                           value="@(Model.Items[i].DurationDays > 0 ? Model.Items[i].DurationDays : 7)"
+                                           required />
+                                    <span asp-validation-for="Items[i].DurationDays"></span>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
             </div>
+
+            <!-- العمود الأيمن: الصلاحية والملاحظات + معاينة الروشتة -->
+            <div style="display:grid; gap:20px; align-content:start;">
+                <div class="card rx-side">
+                    <h3 style="font-size:22px; margin:0 0 12px;">Prescription details</h3>
+
+                    <div>
+                        <label class="lbl" asp-for="ValidDays">Validity (days)</label>
+                        <input class="inp" asp-for="ValidDays" id="rx-valid-days" type="number" min="1" max="365" required />
+                        <div class="valid-pills">
+                            @foreach (var d in new[] { 7, 14, 30, 90 })
+                            {
+                                <button type="button"
+                                        class="valid-pill @(Model.ValidDays == d ? "on" : "")"
+                                        data-days="@d"
+                                        onclick="setValidDays(@d)">
+                                    @d days
+                                </button>
+                            }
+                        </div>
+                        <span asp-validation-for="ValidDays"></span>
+                    </div>
+
+                    <div style="margin-top:14px;">
+                        <label class="lbl" asp-for="Notes">Notes &amp; instructions</label>
+                        <textarea asp-for="Notes"
+                                  id="rx-notes-input"
+                                  maxlength="1000"
+                                  placeholder="Take after meals. Recheck blood pressure in 4 weeks..."></textarea>
+                        <span asp-validation-for="Notes"></span>
+                    </div>
+                </div>
+
+                <!-- معاينة حية مطابقة لتصميم #p-rx في البروتوتايب -->
+                <div class="card rx-preview">
+                    <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                        <div class="rx-brand"><i></i>MediCare</div>
+                        <div style="margin-left:auto; text-align:right;">
+                            <b style="color:var(--ink);">Rx Preview</b><br />
+                            <small class="muted">Valid for <span id="prev-valid">@Model.ValidDays</span> days</small>
+                        </div>
+                    </div>
+
+                    <hr class="rx-hr" />
+
+                    <div class="tw" style="margin-top:0;">
+                        <table class="tbl">
+                            <thead>
+                                <tr>
+                                    <th>Medication</th>
+                                    <th>Dosage</th>
+                                    <th>Frequency</th>
+                                    <th>Duration</th>
+                                </tr>
+                            </thead>
+                            <tbody id="prev-meds-body">
+                                <tr>
+                                    <td colspan="4" class="muted">Enter medication details to preview...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div id="prev-notes-wrap" style="margin-top:14px; font-size:13px; @(string.IsNullOrWhiteSpace(Model.Notes) ? "display:none;" : "")">
+                        <small class="muted">Notes</small><br />
+                        <span id="prev-notes" style="color:var(--text);">@Model.Notes</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</section>
+
+@section Scripts {
+    <script>
+        const listEl = document.getElementById('med-items-list');
+        const addBtn = document.getElementById('add-med-btn');
+        const validInput = document.getElementById('rx-valid-days');
+        const notesInput = document.getElementById('rx-notes-input');
+
+        function createMedicationRow(index) {
+            const div = document.createElement('div');
+            div.className = 'rx-item';
+            div.dataset.index = index;
+            div.innerHTML = `
+                <div class="rx-item-head">
+                    <span class="eyebrow rx-item-title">MEDICATION #${index + 1}</span>
+                    <button type="button"
+                            class="no rx-remove-btn"
+                            style="background:none; border:0; padding:2px 6px;"
+                            onclick="removeMedicationRow(this)">
+                        Remove
+                    </button>
+                </div>
+                <div class="rx-item-grid">
+                    <div>
+                        <label class="lbl" for="Items_${index}__Medication">Medication</label>
+                        <input class="inp rx-med-name"
+                               id="Items_${index}__Medication"
+                               name="Items[${index}].Medication"
+                               placeholder="e.g. Atorvastatin"
+                               required />
+                    </div>
+                    <div>
+                        <label class="lbl" for="Items_${index}__Dosage">Dosage</label>
+                        <input class="inp rx-med-dosage"
+                               id="Items_${index}__Dosage"
+                               name="Items[${index}].Dosage"
+                               placeholder="e.g. 20 mg"
+                               required />
+                    </div>
+                    <div>
+                        <label class="lbl" for="Items_${index}__Frequency">Frequency</label>
+                        <input class="inp rx-med-freq"
+                               id="Items_${index}__Frequency"
+                               name="Items[${index}].Frequency"
+                               placeholder="e.g. Twice daily"
+                               required />
+                    </div>
+                    <div>
+                        <label class="lbl" for="Items_${index}__DurationDays">Duration (days)</label>
+                        <input class="inp rx-med-days"
+                               id="Items_${index}__DurationDays"
+                               name="Items[${index}].DurationDays"
+                               type="number"
+                               min="1"
+                               max="365"
+                               value="7"
+                               required />
+                    </div>
+                </div>
+            `;
+            return div;
         }
 
-        <button type="submit" class="btn btn-primary">
-            Save Prescription
-        </button>
+        function reindexMedicationRows() {
+            const rows = listEl.querySelectorAll('.rx-item');
+            rows.forEach((row, idx) => {
+                row.dataset.index = idx;
+                const title = row.querySelector('.rx-item-title');
+                if (title) title.textContent = `MEDICATION #${idx + 1}`;
 
-        <a asp-controller="MyPatients"
-           asp-action="Index"
-           class="btn btn-outline-secondary">
-            Cancel
-        </a>
-    </form>
-</div>
+                const removeBtn = row.querySelector('.rx-remove-btn');
+                if (removeBtn) removeBtn.style.display = rows.length <= 1 ? 'none' : 'inline-block';
+
+                const fields = [
+                    { cls: 'rx-med-name', prop: 'Medication' },
+                    { cls: 'rx-med-dosage', prop: 'Dosage' },
+                    { cls: 'rx-med-freq', prop: 'Frequency' },
+                    { cls: 'rx-med-days', prop: 'DurationDays' }
+                ];
+
+                fields.forEach(f => {
+                    const input = row.querySelector(`.${f.cls}`);
+                    if (!input) return;
+                    const oldId = input.id;
+                    const newId = `Items_${idx}__${f.prop}`;
+                    input.id = newId;
+                    input.name = `Items[${idx}].${f.prop}`;
+
+                    const label = row.querySelector(`label[for="${oldId}"]`);
+                    if (label) label.setAttribute('for', newId);
+                });
+            });
+
+            const badge = document.getElementById('med-count-badge');
+            if (badge) {
+                badge.textContent = `${rows.length} ${rows.length === 1 ? 'medication' : 'medications'}`;
+            }
+
+            updatePreview();
+        }
+
+        function removeMedicationRow(btn) {
+            const rows = listEl.querySelectorAll('.rx-item');
+            if (rows.length <= 1) return;
+            btn.closest('.rx-item').remove();
+            reindexMedicationRows();
+        }
+
+        function setValidDays(days) {
+            validInput.value = days;
+            document.querySelectorAll('.valid-pill').forEach(p => {
+                p.classList.toggle('on', Number(p.dataset.days) === days);
+            });
+            updatePreview();
+        }
+
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function updatePreview() {
+            const tbody = document.getElementById('prev-meds-body');
+            const rows = listEl.querySelectorAll('.rx-item');
+            const htmlRows = [];
+
+            rows.forEach(row => {
+                const name = (row.querySelector('.rx-med-name')?.value || '').trim();
+                const dosage = (row.querySelector('.rx-med-dosage')?.value || '').trim();
+                const freq = (row.querySelector('.rx-med-freq')?.value || '').trim();
+                const days = (row.querySelector('.rx-med-days')?.value || '').trim();
+
+                if (name || dosage || freq) {
+                    htmlRows.push(`
+                        <tr>
+                            <td><b>${escapeHtml(name || '—')}</b></td>
+                            <td>${escapeHtml(dosage || '—')}</td>
+                            <td>${escapeHtml(freq || '—')}</td>
+                            <td>${days ? escapeHtml(days) + ' days' : '—'}</td>
+                        </tr>
+                    `);
+                }
+            });
+
+            tbody.innerHTML = htmlRows.length > 0
+                ? htmlRows.join('')
+                : '<tr><td colspan="4" class="muted">Enter medication details to preview...</td></tr>';
+
+            document.getElementById('prev-valid').textContent = validInput.value || '30';
+
+            const notesText = (notesInput.value || '').trim();
+            const notesWrap = document.getElementById('prev-notes-wrap');
+            document.getElementById('prev-notes').textContent = notesText;
+            notesWrap.style.display = notesText ? 'block' : 'none';
+        }
+
+        addBtn.addEventListener('click', () => {
+            const nextIndex = listEl.querySelectorAll('.rx-item').length;
+            listEl.appendChild(createMedicationRow(nextIndex));
+            reindexMedicationRows();
+        });
+
+        listEl.addEventListener('input', updatePreview);
+        validInput.addEventListener('input', () => {
+            const val = Number(validInput.value);
+            document.querySelectorAll('.valid-pill').forEach(p => {
+                p.classList.toggle('on', Number(p.dataset.days) === val);
+            });
+            updatePreview();
+        });
+        notesInput.addEventListener('input', updatePreview);
+
+        updatePreview();
+    </script>
+}

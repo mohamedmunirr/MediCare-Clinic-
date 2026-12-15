@@ -1,9 +1,9 @@
 ﻿using System.Globalization;
 using MediCare.Data.Enums;
-using MediCare.Services.Contracts.Dtos;
 using MediCare.Services.Contracts.Booking;
 using MediCare.Services.Contracts.Common;
 using MediCare.Services.Contracts.Doctors;
+using MediCare.Services.Contracts.Dtos;
 using MediCare.Web.Infrastructure;
 using MediCare.Web.ViewModels;
 using Microsoft.AspNetCore.Authorization;
@@ -14,6 +14,8 @@ namespace MediCare.Web.Controllers;
 [Authorize(Roles = Roles.Doctor)]
 public class ScheduleController : Controller
 {
+    private static readonly int[] AllowedSlotMinutes = { 15, 20, 30, 45, 60 };
+
     private readonly IDoctorProfileService _doctorProfiles;
     private readonly IWorkingHoursService _workingHours;
     private readonly IAppointmentService _appointments;
@@ -34,26 +36,19 @@ public class ScheduleController : Controller
     public async Task<IActionResult> Index(DateTime? week, CancellationToken ct)
     {
         var userId = User.GetUserId();
-
         if (string.IsNullOrWhiteSpace(userId))
             return RedirectToAction("Login", "Account");
 
         var profile = await _doctorProfiles.GetByUserIdAsync(userId, ct);
-
         if (!profile.Success || profile.Data is null)
             return NotFound("Doctor profile was not found.");
 
         var today = _clock.ToClinicTime(_clock.UtcNow).Date;
         var selectedDate = (week ?? today).Date;
-
-        var weekStart = selectedDate.AddDays(
-            -((int)selectedDate.DayOfWeek));
-
+        var weekStart = selectedDate.AddDays(-((int)selectedDate.DayOfWeek));
         var weekEnd = weekStart.AddDays(7);
 
-        var schedule = await _workingHours.GetScheduleAsync(
-            profile.Data.Id, ct);
-
+        var schedule = await _workingHours.GetScheduleAsync(profile.Data.Id, ct);
         var appointments = await _appointments.GetForDoctorAsync(
             profile.Data.Id,
             _clock.ToUtc(weekStart),
@@ -69,96 +64,116 @@ public class ScheduleController : Controller
 
         return View(model);
     }
+
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Confirm(int id, CancellationToken ct)
+    public async Task<IActionResult> Confirm(int id, DateTime? week, CancellationToken ct)
     {
         var doctorId = await GetCurrentDoctorId(ct);
         if (doctorId is null) return Forbid();
 
         var appointment = await _appointments.GetByIdAsync(id, ct);
-
         if (!appointment.Success || appointment.Data!.DoctorId != doctorId)
             return NotFound();
 
         var result = await _appointments.ConfirmAsync(id, doctorId.Value, ct);
+        if (result.Success) TempData.Success("Appointment confirmed successfully.");
+        else TempData.Error(result);
 
-        TempData["DashboardMessage"] = result.Success
-            ? "Appointment confirmed successfully."
-            : result.Message ?? "Could not confirm appointment.";
-
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new { week = week?.ToString("yyyy-MM-dd") });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Reject(
-        int id, string? reason, CancellationToken ct)
+    public async Task<IActionResult> Reject(int id, string? reason, DateTime? week, CancellationToken ct)
     {
         var doctorId = await GetCurrentDoctorId(ct);
         if (doctorId is null) return Forbid();
 
         var appointment = await _appointments.GetByIdAsync(id, ct);
-
         if (!appointment.Success || appointment.Data!.DoctorId != doctorId)
             return NotFound();
 
-        var result = await _appointments.RejectAsync(
-            id, doctorId.Value, reason, ct);
+        var result = await _appointments.RejectAsync(id, doctorId.Value, reason, ct);
+        if (result.Success) TempData.Success("Appointment rejected.");
+        else TempData.Error(result);
 
-        TempData["DashboardMessage"] = result.Success
-            ? "Appointment rejected."
-            : result.Message ?? "Could not reject appointment.";
-
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new { week = week?.ToString("yyyy-MM-dd") });
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Complete(int id, CancellationToken ct)
+    public async Task<IActionResult> Complete(int id, DateTime? week, CancellationToken ct)
     {
         var doctorId = await GetCurrentDoctorId(ct);
         if (doctorId is null) return Forbid();
 
         var appointment = await _appointments.GetByIdAsync(id, ct);
-
         if (!appointment.Success || appointment.Data!.DoctorId != doctorId)
             return NotFound();
 
         var result = await _appointments.CompleteAsync(id, ct);
+        if (result.Success) TempData.Success("Appointment completed successfully.");
+        else TempData.Error(result);
 
-        TempData["DashboardMessage"] = result.Success
-            ? "Appointment completed successfully."
-            : result.Message ?? "Could not complete appointment.";
-
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new { week = week?.ToString("yyyy-MM-dd") });
     }
-
-    private static readonly int[] AllowedSlotMinutes = { 10, 15, 20, 30, 45, 60 };
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SaveHours(
-        SaveWorkingHoursInput input, CancellationToken ct)
+    public async Task<IActionResult> ToggleDay(DayOfWeek day, DateTime? week, CancellationToken ct)
     {
         var doctorId = await GetCurrentDoctorId(ct);
         if (doctorId is null) return Forbid();
 
+        var schedule = await _workingHours.GetScheduleAsync(doctorId.Value, ct);
+        var updated = Enum.GetValues<DayOfWeek>()
+            .Select(d =>
+            {
+                var existing = schedule.Weekly.FirstOrDefault(w => w.Day == d)
+                    ?? new DayHoursDto(d, TimeSpan.FromHours(9), TimeSpan.FromHours(17), true);
+
+                if (d != day) return existing;
+
+                var nextOff = !existing.IsOff;
+                if (!nextOff && (existing.To <= existing.From || existing.To == TimeSpan.Zero))
+                {
+                    return new DayHoursDto(d, TimeSpan.FromHours(9), TimeSpan.FromHours(17), false);
+                }
+
+                return existing with { IsOff = nextOff };
+            })
+            .ToList();
+
+        var result = await _workingHours.SaveWeeklyAsync(doctorId.Value, schedule.SlotMinutes, updated, ct);
+        if (result.Success) TempData.Success($"{day} working status updated.");
+        else TempData.Error(result);
+
+        return RedirectToAction(nameof(Index), new { week = week?.ToString("yyyy-MM-dd") });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveHours(SaveWorkingHoursInput input, DateTime? week, CancellationToken ct)
+    {
+        var doctorId = await GetCurrentDoctorId(ct);
+        if (doctorId is null) return Forbid();
+
+        var redirectRoute = new { week = week?.ToString("yyyy-MM-dd") };
+
         if (!AllowedSlotMinutes.Contains(input.SlotMinutes))
         {
-            TempData["ScheduleError"] = "Choose a valid slot length.";
-            return RedirectToAction(nameof(Index));
+            TempData.Error("Choose a valid slot duration.");
+            return RedirectToAction(nameof(Index), redirectRoute);
         }
 
-        if (input.Days is null || input.Days.Count != 7 ||
-            input.Days.Select(d => d.Day).Distinct().Count() != 7)
+        if (input.Days is null || input.Days.Count != 7 || input.Days.Select(d => d.Day).Distinct().Count() != 7)
         {
-            TempData["ScheduleError"] = "Working hours must include all seven days.";
-            return RedirectToAction(nameof(Index));
+            TempData.Error("Working hours must include all seven days.");
+            return RedirectToAction(nameof(Index), redirectRoute);
         }
 
         var weekly = new List<DayHoursDto>();
-
         foreach (var d in input.Days.OrderBy(x => x.Day))
         {
             var okFrom = TryParseTime(d.From, out var from);
@@ -166,88 +181,82 @@ public class ScheduleController : Controller
 
             if (!d.IsOpen)
             {
-                // Closed day: times are optional (the browser doesn't submit disabled inputs).
                 weekly.Add(okFrom && okTo && from < to
                     ? new DayHoursDto(d.Day, from, to, true)
-                    : new DayHoursDto(d.Day, TimeSpan.Zero, TimeSpan.Zero, true));
+                    : new DayHoursDto(d.Day, TimeSpan.FromHours(9), TimeSpan.FromHours(17), true));
                 continue;
             }
 
             if (!okFrom || !okTo)
             {
-                TempData["ScheduleError"] = $"Enter a start and end time for {d.Day}.";
-                return RedirectToAction(nameof(Index));
+                TempData.Error($"Enter both start and end times for {d.Day}.");
+                return RedirectToAction(nameof(Index), redirectRoute);
             }
 
             if (from >= to)
             {
-                TempData["ScheduleError"] = $"On {d.Day}, the end time must be after the start time.";
-                return RedirectToAction(nameof(Index));
+                TempData.Error($"On {d.Day}, end time must be after start time.");
+                return RedirectToAction(nameof(Index), redirectRoute);
             }
 
             if ((to - from).TotalMinutes < input.SlotMinutes)
             {
-                TempData["ScheduleError"] = $"On {d.Day}, the working window is shorter than one {input.SlotMinutes}-minute slot.";
-                return RedirectToAction(nameof(Index));
+                TempData.Error($"On {d.Day}, the working window is shorter than one {input.SlotMinutes}-minute slot.");
+                return RedirectToAction(nameof(Index), redirectRoute);
             }
 
             weekly.Add(new DayHoursDto(d.Day, from, to, false));
         }
 
-        var result = await _workingHours.SaveWeeklyAsync(
-            doctorId.Value, input.SlotMinutes, weekly, ct);
-
+        var result = await _workingHours.SaveWeeklyAsync(doctorId.Value, input.SlotMinutes, weekly, ct);
         if (!result.Success)
         {
-            TempData["ScheduleError"] = result.Message ?? "Could not save working hours.";
-            return RedirectToAction(nameof(Index));
+            TempData.Error(result);
+            return RedirectToAction(nameof(Index), redirectRoute);
         }
 
         var outside = await CountUpcomingOutsideHoursAsync(doctorId.Value, weekly, ct);
+        TempData.Success(outside > 0
+            ? $"Working hours saved. Note: {outside} upcoming appointment(s) fall outside the updated hours."
+            : "Working hours saved.");
 
-        TempData["DashboardMessage"] = outside > 0
-            ? $"Working hours saved. {outside} upcoming appointment(s) fall outside the new hours — please review them."
-            : "Working hours saved. Patients will only see slots inside these hours.";
-
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), redirectRoute);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddVacation(
-        DateOnly from, DateOnly to, CancellationToken ct)
+    public async Task<IActionResult> AddVacation(DateOnly from, DateOnly to, DateTime? week, CancellationToken ct)
     {
         var doctorId = await GetCurrentDoctorId(ct);
         if (doctorId is null) return Forbid();
 
+        var redirectRoute = new { week = week?.ToString("yyyy-MM-dd") };
         var today = DateOnly.FromDateTime(_clock.ToClinicTime(_clock.UtcNow));
 
         if (from > to)
         {
-            TempData["ScheduleError"] = "The “From” date must be on or before the “To” date.";
-            return RedirectToAction(nameof(Index));
+            TempData.Error("The 'From' date must be on or before the 'To' date.");
+            return RedirectToAction(nameof(Index), redirectRoute);
         }
 
         if (to < today)
         {
-            TempData["ScheduleError"] = "You can't block dates that are already in the past.";
-            return RedirectToAction(nameof(Index));
+            TempData.Error("You cannot block dates that are already in the past.");
+            return RedirectToAction(nameof(Index), redirectRoute);
         }
 
         var schedule = await _workingHours.GetScheduleAsync(doctorId.Value, ct);
-
         if (schedule.Vacations.Any(v => from <= v.To && to >= v.From))
         {
-            TempData["ScheduleError"] = "These dates overlap a vacation you already blocked.";
-            return RedirectToAction(nameof(Index));
+            TempData.Error("These dates overlap with an already blocked vacation.");
+            return RedirectToAction(nameof(Index), redirectRoute);
         }
 
         var result = await _workingHours.AddVacationAsync(doctorId.Value, from, to, ct);
-
         if (!result.Success)
         {
-            TempData["ScheduleError"] = result.Message ?? "Could not block these days.";
-            return RedirectToAction(nameof(Index));
+            TempData.Error(result);
+            return RedirectToAction(nameof(Index), redirectRoute);
         }
 
         var booked = await _appointments.GetForDoctorAsync(
@@ -258,73 +267,97 @@ public class ScheduleController : Controller
             ct);
 
         var conflicts = booked.Count(a =>
-            a.Status == AppointmentStatus.Pending ||
-            a.Status == AppointmentStatus.Confirmed);
+            a.Status == AppointmentStatus.Pending || a.Status == AppointmentStatus.Confirmed);
 
-        TempData["DashboardMessage"] = conflicts > 0
-            ? $"Days blocked. Note: {conflicts} existing appointment(s) fall in this range — reject or reschedule them."
-            : "Days blocked. They are hidden from patient booking.";
+        TempData.Success(conflicts > 0
+            ? $"Vacation blocked. You still have {conflicts} active appointment(s) during those days."
+            : "Vacation days blocked.");
 
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), redirectRoute);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> RemoveVacation(int id, CancellationToken ct)
+    public async Task<IActionResult> RemoveVacation(int id, DateTime? week, CancellationToken ct)
     {
         var doctorId = await GetCurrentDoctorId(ct);
         if (doctorId is null) return Forbid();
 
         var result = await _workingHours.RemoveVacationAsync(doctorId.Value, id, ct);
+        if (result.Success) TempData.Success("Vacation removed.");
+        else TempData.Error(result);
 
-        if (result.Success)
-            TempData["DashboardMessage"] = "Vacation removed. Those days are open for booking again.";
-        else
-            TempData["ScheduleError"] = result.Message ?? "Could not remove this vacation.";
-
-        return RedirectToAction(nameof(Index));
-    }
-
-    private static bool TryParseTime(string? value, out TimeSpan time)
-    {
-        time = default;
-        return !string.IsNullOrWhiteSpace(value) &&
-               TimeSpan.TryParse(value, CultureInfo.InvariantCulture, out time) &&
-               time >= TimeSpan.Zero && time <= TimeSpan.FromDays(1);
-    }
-
-    private async Task<int> CountUpcomingOutsideHoursAsync(
-        int doctorId, IReadOnlyList<DayHoursDto> weekly, CancellationToken ct)
-    {
-        var now = _clock.UtcNow;
-        var upcoming = await _appointments.GetForDoctorAsync(
-            doctorId, now, now.AddDays(90), null, ct);
-
-        var rules = weekly.ToDictionary(w => w.Day);
-
-        return upcoming.Count(a =>
-        {
-            if (a.Status != AppointmentStatus.Pending &&
-                a.Status != AppointmentStatus.Confirmed) return false;
-
-            var local = _clock.ToClinicTime(a.StartUtc);
-            var end = _clock.ToClinicTime(a.EndUtc);
-
-            if (!rules.TryGetValue(local.DayOfWeek, out var rule) || rule.IsOff) return true;
-
-            return local.TimeOfDay < rule.From || end.TimeOfDay > rule.To;
-        });
+        return RedirectToAction(nameof(Index), new { week = week?.ToString("yyyy-MM-dd") });
     }
 
     private async Task<int?> GetCurrentDoctorId(CancellationToken ct)
     {
         var userId = User.GetUserId();
-
         if (string.IsNullOrWhiteSpace(userId))
             return null;
 
         var profile = await _doctorProfiles.GetByUserIdAsync(userId, ct);
-
-        return profile.Success ? profile.Data?.Id : null;
+        return profile.Success && profile.Data is not null
+            ? profile.Data.Id
+            : null;
     }
+
+    private static bool TryParseTime(string? value, out TimeSpan time)
+    {
+        time = default;
+        if (string.IsNullOrWhiteSpace(value)) return false;
+
+        return TimeSpan.TryParseExact(
+            value.Trim(),
+            new[] { @"hh\:mm", @"h\:mm", @"hh\:mm\:ss" },
+            CultureInfo.InvariantCulture,
+            out time);
+    }
+
+    private async Task<int> CountUpcomingOutsideHoursAsync(
+        int doctorId,
+        IReadOnlyList<DayHoursDto> weekly,
+        CancellationToken ct)
+    {
+        var upcoming = await _appointments.GetForDoctorAsync(
+            doctorId,
+            _clock.UtcNow,
+            _clock.UtcNow.AddDays(90),
+            null,
+            ct);
+
+        var map = weekly.ToDictionary(w => w.Day, w => w);
+        var count = 0;
+
+        foreach (var a in upcoming)
+        {
+            if (a.Status != AppointmentStatus.Pending && a.Status != AppointmentStatus.Confirmed)
+                continue;
+
+            var start = _clock.ToClinicTime(a.StartUtc);
+            var end = _clock.ToClinicTime(a.EndUtc);
+
+            if (!map.TryGetValue(start.DayOfWeek, out var day) || day.IsOff ||
+                start.TimeOfDay < day.From || end.TimeOfDay > day.To)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+}
+
+public sealed class SaveWorkingHoursInput
+{
+    public int SlotMinutes { get; set; } = 30;
+    public List<WorkingDayInput> Days { get; set; } = new();
+}
+
+public sealed class WorkingDayInput
+{
+    public DayOfWeek Day { get; set; }
+    public bool IsOpen { get; set; }
+    public string? From { get; set; }
+    public string? To { get; set; }
 }

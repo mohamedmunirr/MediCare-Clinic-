@@ -6,86 +6,348 @@
     var records = (Model.Records ?? Array.Empty<MediCare.Services.Contracts.Dtos.MedicalRecordDto>())
         .OrderByDescending(r => r.CreatedAtUtc)
         .ToList();
+    var profile = Model.PatientProfile;
+    var hasAllergies = profile is not null && !string.IsNullOrWhiteSpace(profile.Allergies);
 }
 
-<div class="dp-head">
-    <div>
-        <div class="eyebrow">Doctor space</div>
-        <h1>Medical records.</h1>
-        <p class="dp-head__sub">Medical history for @Model.PatientName</p>
-    </div>
-    <div class="dp-actions">
-        <a asp-controller="MyPatients" asp-action="Index" class="btn soft">← Back to My Patients</a>
-    </div>
-</div>
+<style>
+    #p-medrec .mr-grid {
+        display: grid;
+        grid-template-columns: minmax(300px, 1fr) minmax(0, 2fr);
+        gap: 20px;
+        align-items: start;
+        margin-top: 20px;
+    }
 
-<div class="dp-grid" style="--dp-cols:1fr 2fr">
-    <div class="card dp-card">
-        <h2>Patient information</h2>
-        <div class="dp-person" style="margin-top:14px">
-            <span class="dp-arch" aria-hidden="true"><b>@Model.PatientName.Initials()</b></span>
-            <div>
-                <b style="color:var(--ink);font-size:18px">@Model.PatientName</b><br />
-                <small class="muted">Patient ID @Model.PatientId</small>
-            </div>
-        </div>
-        <div class="dp-vit">
-            <div><small>Records</small><b>@records.Count</b></div>
-        </div>
-    </div>
+    @@media (max-width: 960px) {
+        #p-medrec .mr-grid {
+            grid-template-columns: 1fr;
+        }
+    }
 
-    <div class="dp-stack">
-        @if (records.Count == 0)
-        {
-            <div class="card dp-card">
-                <h2>Medical history</h2>
-                <p class="dp-empty">No medical records found for this patient.</p>
-            </div>
+    #p-medrec .mr-sidebar {
+        display: grid;
+        gap: 20px;
+        position: sticky;
+        top: 96px;
+    }
+
+    @@media (max-width: 960px) {
+        #p-medrec .mr-sidebar {
+            position: static;
+        }
+    }
+
+    #p-medrec .mr-vit-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 16px;
+    }
+
+    #p-medrec .mr-vit-tile {
+        background: var(--field);
+        border-radius: var(--radius-sm);
+        padding: 12px 14px;
+    }
+
+        #p-medrec .mr-vit-tile small {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: .05em;
+            text-transform: uppercase;
+            color: var(--muted-2);
+            margin-bottom: 4px;
         }
 
-        @foreach (var record in records)
-        {
-            <article class="card dp-card">
-                <div class="dp-person">
-                    <h2 style="margin:0">Record #@record.Id</h2>
-                    <span class="muted" style="margin-left:auto">@record.CreatedAtUtc.ToString("dd MMM yyyy")</span>
+        #p-medrec .mr-vit-tile b {
+            color: var(--ink);
+            font-size: 15px;
+            font-weight: 700;
+        }
+
+    #p-medrec .mr-field {
+        background: var(--field);
+        border-radius: var(--radius-sm);
+        padding: 14px 16px;
+    }
+
+    #p-medrec .mr-field--alert {
+        background: var(--err);
+        border: 1px solid rgba(255, 123, 114, 0.25);
+    }
+
+    #p-medrec .mr-field__lbl {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .06em;
+        text-transform: uppercase;
+        color: var(--muted-2);
+        margin-bottom: 5px;
+    }
+
+    #p-medrec .mr-field--alert .mr-field__lbl {
+        color: var(--err-t);
+    }
+
+    #p-medrec .mr-field__val {
+        color: var(--text);
+        font-size: 14.5px;
+        line-height: 1.55;
+        white-space: pre-line;
+        word-break: break-word;
+    }
+
+    #p-medrec .mr-field--alert .mr-field__val {
+        color: var(--err-t);
+        font-weight: 600;
+    }
+
+    #p-medrec .mr-rec-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding-bottom: 14px;
+        border-bottom: 1px solid var(--line);
+    }
+
+    #p-medrec .mr-rec-meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+    #p-medrec .mr-date-pill {
+        background: var(--mist);
+        color: var(--blue);
+        font-size: 12px;
+        font-weight: 700;
+        padding: 5px 12px;
+        border-radius: 999px;
+    }
+
+    #p-medrec .mr-clinical-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 16px;
+    }
+
+    @@media (max-width: 640px) {
+        #p-medrec .mr-clinical-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    #p-medrec .mr-span-2 {
+        grid-column: 1 / -1;
+    }
+
+    #p-medrec .mr-docs-section {
+        margin-top: 18px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+    }
+
+    #p-medrec .mr-doc-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: var(--field);
+        border-radius: var(--radius-sm);
+        padding: 10px 14px;
+        margin-top: 8px;
+    }
+
+    #p-medrec .mr-doc-ext {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 40px;
+        height: 32px;
+        padding: 0 8px;
+        border-radius: 10px;
+        background: var(--mist);
+        color: var(--blue);
+        font-size: 11px;
+        font-weight: 800;
+        text-transform: uppercase;
+    }
+
+    #p-medrec .mr-upload-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+    }
+
+        #p-medrec .mr-upload-bar .inp {
+            flex: 1 1 220px;
+            margin: 0;
+            padding: 8px 12px;
+        }
+</style>
+
+<section id="p-medrec">
+    <div class="dp-head">
+        <div>
+            <div class="eyebrow">Doctor space</div>
+            <h1>Medical records.</h1>
+            <p class="dp-head__sub">Clinical history and visit records for @Model.PatientName</p>
+        </div>
+        <div class="dp-actions">
+            <a asp-controller="MyPatients" asp-action="Index" class="btn soft">← Back to My Patients</a>
+        </div>
+    </div>
+
+    <div class="mr-grid">
+        <!-- العمود الأيسر: بيانات المريض + التاريخ المرضي من البروفايل -->
+        <aside class="mr-sidebar">
+            <div class="card dp-card">
+                <h2>Patient information</h2>
+                <div class="dp-person" style="margin-top:14px">
+                    <span class="dp-arch" aria-hidden="true"><b>@Model.PatientName.Initials()</b></span>
+                    <div>
+                        <b style="color:var(--ink);font-size:18px">@Model.PatientName</b><br />
+                        <small class="muted">Patient ID #@Model.PatientId</small>
+                    </div>
                 </div>
 
-                <div class="list" style="margin-top:14px">
-                    <div class="it"><div><b>Symptoms</b><small>@(string.IsNullOrWhiteSpace(record.Symptoms) ? "Not provided" : record.Symptoms)</small></div></div>
-                    <div class="it"><div><b>Diagnosis</b><small>@record.Diagnosis</small></div></div>
-                    <div class="it"><div><b>Treatment notes</b><small>@(string.IsNullOrWhiteSpace(record.TreatmentNotes) ? "Not provided" : record.TreatmentNotes)</small></div></div>
+                <div class="mr-vit-grid">
+                    <div class="mr-vit-tile">
+                        <small>Visit records</small>
+                        <b>@records.Count</b>
+                    </div>
+                    <div class="mr-vit-tile">
+                        <small>Blood type</small>
+                        <b>@(string.IsNullOrWhiteSpace(profile?.BloodType) ? "—" : profile.BloodType)</b>
+                    </div>
+                    <div class="mr-vit-tile">
+                        <small>Gender</small>
+                        <b>@(string.IsNullOrWhiteSpace(profile?.Gender) ? "—" : profile.Gender)</b>
+                    </div>
+                    <div class="mr-vit-tile">
+                        <small>Date of birth</small>
+                        <b>@(profile?.DateOfBirth?.ToString("dd MMM yyyy") ?? "—")</b>
+                    </div>
                 </div>
+            </div>
 
-                <h3 style="font-size:20px;margin:20px 0 4px">Medical documents</h3>
-                @if (record.Documents == null || !record.Documents.Any())
-                {
-                    <p class="dp-empty">No documents uploaded.</p>
-                }
-                else
-                {
-                    <div class="list">
-                        @foreach (var document in record.Documents)
+            @if (profile is not null)
+            {
+                <div class="card dp-card">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px;">
+                        <h2 style="margin:0;">Medical background</h2>
+                        <span class="pill">Patient profile</span>
+                    </div>
+
+                    <div style="display:grid;gap:12px;">
+                        <div class="mr-field @(hasAllergies ? "mr-field--alert" : "")">
+                            <span class="mr-field__lbl">Allergies</span>
+                            <div class="mr-field__val">@(hasAllergies ? profile.Allergies : "No allergies reported.")</div>
+                        </div>
+
+                        <div class="mr-field">
+                            <span class="mr-field__lbl">Medical history</span>
+                            <div class="mr-field__val">@(string.IsNullOrWhiteSpace(profile.MedicalHistory) ? "No medical history recorded by the patient." : profile.MedicalHistory)</div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </aside>
+
+        <!-- العمود الأيمن: سجل الزيارات والروشتات والمرفقات -->
+        <div class="dp-stack">
+            @if (records.Count == 0)
+            {
+                <div class="card dp-card">
+                    <h2>Visit records</h2>
+                    <p class="dp-empty">No medical records found for this patient yet.</p>
+                </div>
+            }
+
+            @foreach (var record in records)
+            {
+                <article class="card dp-card">
+                    <div class="mr-rec-head">
+                        <div class="mr-rec-meta">
+                            <h2 style="margin:0">Record #@record.Id</h2>
+                            <span class="mr-date-pill">@record.CreatedAtUtc.ToString("dd MMM yyyy")</span>
+                        </div>
+                        <a asp-controller="DoctorPrescriptions"
+                           asp-action="Create"
+                           asp-route-medicalRecordId="@record.Id"
+                           asp-route-patientId="@Model.PatientId"
+                           class="btn dark sm">
+                            + Create prescription
+                        </a>
+                    </div>
+
+                    <div class="mr-clinical-grid">
+                        <div class="mr-field">
+                            <span class="mr-field__lbl">Symptoms</span>
+                            <div class="mr-field__val">@(string.IsNullOrWhiteSpace(record.Symptoms) ? "Not provided" : record.Symptoms)</div>
+                        </div>
+
+                        <div class="mr-field">
+                            <span class="mr-field__lbl">Diagnosis</span>
+                            <div class="mr-field__val" style="color:var(--ink);font-weight:600;">@record.Diagnosis</div>
+                        </div>
+
+                        <div class="mr-field mr-span-2">
+                            <span class="mr-field__lbl">Treatment notes</span>
+                            <div class="mr-field__val">@(string.IsNullOrWhiteSpace(record.TreatmentNotes) ? "Not provided" : record.TreatmentNotes)</div>
+                        </div>
+                    </div>
+
+                    <div class="mr-docs-section">
+                        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                            <h3 style="font-size:18px;margin:0;">Medical documents</h3>
+                            <small class="muted">@(record.Documents?.Count ?? 0) file(s)</small>
+                        </div>
+
+                        @if (record.Documents == null || !record.Documents.Any())
                         {
-                            <div class="it">
-                                <div><b>@document.FileName</b><small>@(document.SizeBytes / 1024) KB</small></div>
+                            <p class="muted" style="font-size:13.5px;margin:8px 0 0;">No documents uploaded for this visit.</p>
+                        }
+                        else
+                        {
+                            <div>
+                                @foreach (var document in record.Documents)
+                                {
+                                    var ext = System.IO.Path.GetExtension(document.FileName).TrimStart('.');
+                                    <div class="mr-doc-row">
+                                        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                                            <span class="mr-doc-ext">@(string.IsNullOrWhiteSpace(ext) ? "FILE" : ext)</span>
+                                            <div style="min-width:0;">
+                                                <b style="color:var(--ink);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">@document.FileName</b>
+                                                <small class="muted">@Math.Max(1, document.SizeBytes / 1024) KB</small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
                             </div>
                         }
-                    </div>
-                }
 
-                <form asp-controller="MedicalDocuments" asp-action="Upload" method="post" enctype="multipart/form-data" style="margin-top:16px">
-                    <input type="hidden" name="recordId" value="@record.Id" />
-                    <label class="lbl" for="file-@record.Id">Upload medical document</label>
-                    <input class="inp" id="file-@record.Id" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required />
-                    <div class="dp-actions">
-                        <button type="submit" class="btn blue sm">Upload document</button>
-                        <a asp-controller="DoctorPrescriptions" asp-action="Create"
-                           asp-route-medicalRecordId="@record.Id" asp-route-patientId="@Model.PatientId"
-                           class="btn dark sm">Create prescription</a>
+                        <form asp-controller="MedicalDocuments" asp-action="Upload" method="post" enctype="multipart/form-data">
+                            @Html.AntiForgeryToken()
+                            <input type="hidden" name="recordId" value="@record.Id" />
+                            <label class="ui-sr" for="file-@record.Id">Upload medical document for record #@record.Id</label>
+                            <div class="mr-upload-bar">
+                                <input class="inp" id="file-@record.Id" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required />
+                                <button type="submit" class="btn blue sm">Upload document</button>
+                            </div>
+                        </form>
                     </div>
-                </form>
-            </article>
-        }
+                </article>
+            }
+        </div>
     </div>
-</div>
+</section>
