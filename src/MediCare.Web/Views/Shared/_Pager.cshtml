@@ -1,0 +1,30 @@
+@* Owner: Ashraf. Shared pager. Keeps every other query-string value (filters, search) and only changes "page". *@
+@model PagerModel
+@{
+    string Href(int page)
+    {
+        var qs = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (k, v) in Context.Request.Query)
+            if (!k.Equals("page", StringComparison.OrdinalIgnoreCase)) qs[k] = v.ToString();
+        qs["page"] = page.ToString();
+        return Context.Request.Path + Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("", qs.Where(x => !string.IsNullOrEmpty(x.Value)));
+    }
+    var first = Math.Max(1, Model.Page - 2);
+    var last = Math.Min(Model.Pages, first + 4);
+    first = Math.Max(1, last - 4);
+}
+<nav class="pager" aria-label="Pages">
+    <span class="muted">@Model.From–@Model.To of @Model.Total</span>
+    @if (Model.Pages > 1)
+    {
+        <span class="pages">
+            @if (Model.Page > 1) { <a href="@Href(Model.Page - 1)" rel="prev">← Prev</a> }
+            @for (var p = first; p <= last; p++)
+            {
+                if (p == Model.Page) { <span class="on" aria-current="page">@p</span> }
+                else { <a href="@Href(p)">@p</a> }
+            }
+            @if (Model.Page < Model.Pages) { <a href="@Href(Model.Page + 1)" rel="next">Next →</a> }
+        </span>
+    }
+</nav>

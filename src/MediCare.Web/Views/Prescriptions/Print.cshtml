@@ -1,0 +1,153 @@
+@using System.Globalization
+@model PrescriptionPrintViewModel
+@inject IClinicClock Clock
+@{
+    ViewData["Title"] = Model.Prescription is null ? "Prescription" : $"Prescription {Model.Prescription.Number}";
+    var retryUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<div class="mycare-head">
+    <div>
+        <a class="ui-crumb noprint" asp-controller="MyCare" asp-action="Index">← My care</a>
+        <div class="eyebrow mt-2">Documents</div>
+        <h1>@(Model.Prescription is null ? "Prescription" : $"Prescription {Model.Prescription.Number}")</h1>
+    </div>
+    @if (Model.Prescription is not null)
+    {
+        <div class="d-flex flex-wrap gap-2 noprint">
+            <a class="btn soft" asp-controller="Prescriptions" asp-action="Index">All prescriptions</a>
+            <button type="button" class="btn dark" data-ui-print>Print</button>
+        </div>
+    }
+</div>
+
+@if (Model.ErrorTitle is not null || Model.Prescription is null)
+{
+    @await Html.PartialAsync("_UiState", UiStateModel.Error(
+        Model.ErrorTitle ?? "Prescription not found",
+        Model.ErrorMessage ?? "This prescription is unavailable.",
+        "Back to My care",
+        "/MyCare"))
+}
+else
+{
+    var rx = Model.Prescription;
+    var issuedLocal = Clock.ToClinicTime(rx.IssuedAtUtc);
+    var expiresLocal = issuedLocal.AddDays(rx.ValidDays);
+
+    <article class="ui-card rx-sheet rx-container" aria-labelledby="rx-sheet-heading">
+        <div class="rx-sheet__head">
+            <div class="logo" aria-hidden="true">MediCare</div>
+            <div class="rx-sheet__meta">
+                <strong id="rx-sheet-heading">Rx #@rx.Number</strong>
+                <div class="muted">Issued @issuedLocal.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) (Cairo time)</div>
+                <div class="muted">Valid for @rx.ValidDays @(rx.ValidDays == 1 ? "day" : "days") · Until @expiresLocal.ToString("d MMM yyyy", CultureInfo.InvariantCulture)</div>
+            </div>
+        </div>
+
+        <hr class="rx-divider" />
+
+        <div class="row g-3 mb-3">
+            <div class="col-12 col-sm-6">
+                <div class="ui-label mb-1">Patient</div>
+                <div class="rx-sheet__person">@rx.PatientName</div>
+            </div>
+            <div class="col-12 col-sm-6">
+                <div class="ui-label mb-1">Doctor</div>
+                <div class="rx-sheet__person">@rx.DoctorName</div>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <div class="ui-label mb-1">Diagnosis</div>
+            <div class="rx-sheet__person">@rx.Diagnosis</div>
+        </div>
+
+        @if (rx.Items.Count == 0)
+        {
+            @await Html.PartialAsync("_UiState", UiStateModel.Empty(
+                "No medications listed",
+                "No medication lines were attached to this prescription."))
+        }
+        else
+        {
+            <div class="tw" role="region" aria-label="Prescribed medications" tabindex="0">
+                <table class="tbl rx">
+                    <thead>
+                        <tr>
+                            <th>Medication</th>
+                            <th>Dosage</th>
+                            <th>Frequency</th>
+                            <th>Duration</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in rx.Items)
+                        {
+                            <tr>
+                                <td><strong>@item.Medication</strong></td>
+                                <td>@item.Dosage</td>
+                                <td>@item.Frequency</td>
+                                <td>@item.DurationDays @(item.DurationDays == 1 ? "day" : "days")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+
+        <div class="mt-3 pt-3 rx-sheet__notes">
+            <div class="ui-label mb-1">Notes</div>
+            <p class="mb-0">@(string.IsNullOrWhiteSpace(rx.Notes) ? "No additional notes from the doctor." : rx.Notes)</p>
+        </div>
+    </article>
+
+    <section class="ui-card rx-container mt-4 noprint" aria-labelledby="rx-history-heading">
+        <div class="ui-toolbar">
+            <div>
+                <h2 id="rx-history-heading" class="mb-1">Prescription history</h2>
+                <p class="muted mb-0">Other prescriptions in your account.</p>
+            </div>
+            <a class="btn soft sm" asp-controller="Prescriptions" asp-action="Index">View all</a>
+        </div>
+
+        @if (Model.History.Count == 0)
+        {
+            <div class="docrow">
+                <div class="fi" aria-hidden="true">RX</div>
+                <div class="docrow__body">
+                    <strong>@rx.Number · @rx.Diagnosis</strong>
+                    <small class="muted">@issuedLocal.ToString("d MMM yyyy", CultureInfo.InvariantCulture) · @rx.DoctorName</small>
+                </div>
+                @await Html.PartialAsync("_UiStatus", "Confirmed")
+            </div>
+        }
+        else
+        {
+            <div class="d-grid gap-2">
+                @foreach (var item in Model.History)
+                {
+                    var itemIssued = Clock.ToClinicTime(item.IssuedAtUtc);
+                    var isCurrent = item.Id == rx.Id;
+                    <div class="docrow">
+                        <div class="fi" aria-hidden="true">RX</div>
+                        <div class="docrow__body">
+                            <strong>@item.Number · @item.Diagnosis</strong>
+                            <small class="muted">@itemIssued.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) · @item.DoctorName</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2 ms-auto">
+                            @if (isCurrent)
+                            {
+                                <span class="ui-status ui-status--confirmed">Current</span>
+                            }
+                            else
+                            {
+                                <a class="btn soft sm" asp-controller="Prescriptions" asp-action="Print" asp-route-id="@item.Id">Open</a>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+}

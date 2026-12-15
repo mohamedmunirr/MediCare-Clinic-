@@ -1,0 +1,30 @@
+@model PatientProfileEditViewModel
+@{
+    ViewData["Title"] = "My Profile";
+}
+<section class="page-header">
+    <div><span class="page-eyebrow">PATIENT PORTAL</span><h1>My Profile</h1><p class="muted">Review and update your personal and health information.</p></div>
+    <a class="btn btn-quiet" asp-controller="Dashboard" asp-action="Patient">Back to dashboard</a>
+</section>
+<div class="card auth-card auth-shell-wide">
+    <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+    <form asp-action="Update" method="post" class="stack-form">
+        <input asp-for="Id" type="hidden" />
+        <div class="form-grid">
+            <div class="form-field"><label asp-for="FullName"></label><input asp-for="FullName" autocomplete="name" /><span asp-validation-for="FullName" class="field-error"></span></div>
+            <div class="form-field"><label asp-for="Phone"></label><input asp-for="Phone" autocomplete="tel" placeholder="+201001234567" /><span asp-validation-for="Phone" class="field-error"></span></div>
+            <div class="form-field"><label asp-for="DateOfBirth"></label><input asp-for="DateOfBirth" type="date" /></div>
+            <div class="form-field"><label asp-for="Gender"></label><select asp-for="Gender"><option value="">Prefer not to say</option><option>Female</option><option>Male</option><option>Other</option></select></div>
+            <div class="form-field"><label asp-for="BloodType"></label><select asp-for="BloodType"><option value="">Select blood type</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></div>
+            <div class="form-field form-field-full"><label asp-for="Allergies"></label><textarea asp-for="Allergies" rows="3" placeholder="List known allergies"></textarea><span asp-validation-for="Allergies" class="field-error"></span></div>
+            <div class="form-field form-field-full"><label asp-for="MedicalHistory"></label><textarea asp-for="MedicalHistory" rows="5" placeholder="Relevant medical history"></textarea></div>
+        </div>
+        <button class="btn" type="submit">Save changes</button>
+    </form>
+</div>
+
+<div class="card auth-card auth-shell-wide">
+    <h2>Notification preferences</h2>
+    <p class="muted">Choose how MediCare contacts you about appointments and prescriptions. SMS uses the phone number above.</p>
+    <partial name="~/Views/Notifications/_PreferencesForm.cshtml" model="Model.Notifications" />
+</div>

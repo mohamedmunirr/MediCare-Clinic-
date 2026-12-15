@@ -1,0 +1,78 @@
+@using MediCare.Web.Infrastructure
+@model DoctorDashboardViewModel
+@inject MediCare.Services.Contracts.Common.IClinicClock Clock
+@{
+    ViewData["Title"] = "Doctor Dashboard";
+}
+<div class="dashboard-header">
+    <div class="d-flex align-items-center gap-3">
+        <span class="doc-arch" aria-hidden="true" style="overflow: hidden; flex-shrink: 0;">
+            @if (!string.IsNullOrWhiteSpace(Model.Profile.ImageUrl))
+            {
+                <img src="@Model.Profile.ImageUrl" alt="@Model.Profile.FullName" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+            }
+            else
+            {
+                <span>@Model.Profile.FullName.Initials()</span>
+            }
+        </span>
+        <div>
+            <span class="eyebrow">DOCTOR PORTAL</span>
+            <h1>Welcome, @Model.Profile.FullName</h1>
+            <p class="muted">Your doctor dashboard and professional information.</p>
+            <a asp-controller="Dashboard" asp-action="EditDoctorProfile" class="btn soft sm mt-2">Edit Profile</a>
+        </div>
+    </div>
+    <span class="ui-status ui-status--active">@Model.Profile.Status</span>
+</div>
+<div class="kgrid mb-4">
+    <div class="kpi k0"><small>Appointments</small><b>@Model.Appointments.Count</b></div>
+    <div class="kpi k1"><small>Consultation fee</small><b>@Model.Profile.Fee.ToString("0") EGP</b></div>
+    <div class="kpi k2"><small>Appointment duration</small><b>@Model.Profile.SlotMinutes min</b></div>
+</div>
+<div class="dashboard-grid">
+    <section class="card">
+        <div class="section-heading"><div><span class="page-eyebrow">REGISTRATION DETAILS</span><h2>Your doctor profile</h2></div><span class="pill">Fake account</span></div>
+        <div class="profile-facts">
+            <div><span>Full name</span><strong>@Model.Profile.FullName</strong></div>
+            <div><span>Email</span><strong>@(Model.Email ?? "Not provided")</strong></div>
+            <div><span>Phone</span><strong>@(Model.Phone ?? "Not provided")</strong></div>
+            <div><span>Specialization</span><strong>@Model.Profile.Specialty</strong></div>
+            <div><span>City</span><strong>@Model.Profile.City</strong></div>
+            <div><span>Consultation fee</span><strong>@Model.Profile.Fee.ToString("0.##") EGP</strong></div>
+            <div><span>Medical license</span><strong>@(Model.LicenseNumber ?? "Not provided")</strong></div>
+            <div><span>Hospital / Clinic</span><strong>@(Model.Profile.Hospital ?? "Not provided")</strong></div>
+            <div><span>Experience</span><strong>@(Model.Profile.YearsExperience?.ToString() ?? "Not provided") years</strong></div>
+        </div>
+        <div class="subsection"><h3>About</h3><p>@(Model.Profile.Bio ?? "No bio has been added yet.")</p></div>
+    </section>
+    <section class="card">
+        <div class="section-heading"><div><span class="page-eyebrow">YOUR SCHEDULE</span><h2>Working hours</h2></div><span class="pill">@Model.Schedule.SlotMinutes min slots</span></div>
+        @foreach (var day in Model.Schedule.Weekly)
+        {
+            <div class="hours-row"><span>@day.Day</span><strong>@(day.IsOff ? "Closed" : day.From.ToString(@"hh\:mm") + " – " + day.To.ToString(@"hh\:mm"))</strong></div>
+        }
+    </section>
+</div>
+<section class="card dashboard-section">
+    <div class="section-heading"><div><span class="page-eyebrow">SCHEDULE</span><h2>Appointments</h2></div><span class="pill">@Model.Appointments.Count total</span></div>
+    @if (Model.Appointments.Count == 0)
+    {
+        <p class="muted">No demo appointments found.</p>
+    }
+    else
+    {
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Patient</th><th>Date</th><th>Reason</th><th>Status</th></tr></thead>
+                <tbody>
+                    @foreach (var appointment in Model.Appointments)
+                    {
+                        <tr><td>@appointment.PatientName</td><td>@Clock.ToClinicTime(appointment.StartUtc).ToString("dd MMM yyyy, HH:mm")</td><td>@(appointment.Reason ?? "Consultation")</td><td><span class="status-chip">@appointment.Status</span></td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+<div class="notice">This is a temporary dashboard. Changes are stored in memory only and are not connected to the final Identity or database implementation.</div>

@@ -1,0 +1,66 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "Sign in";
+}
+<section class="split">
+    <div class="lart">
+        <div>
+            <h1>Welcome back.</h1>
+            <p>@(ViewBag.UsesFakeAccounts == true ? "Use a temporary development account to explore MediCare." : "Your appointments, prescriptions and records are waiting. One account, three roles.")</p>
+        </div>
+        <div style="display:flex;gap:10px;align-items:flex-end" aria-hidden="true">
+            <i class="mini" style="height:90px"></i>
+            <i class="mini" style="height:130px"></i>
+            <i class="mini" style="height:70px"></i>
+        </div>
+    </div>
+
+    <div class="lform">
+        <span class="eyebrow">WELCOME BACK</span>
+        <h2>Log in</h2>
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+        <form asp-action="Login" method="post" class="stack-form">
+            <input asp-for="ReturnUrl" type="hidden" />
+            <label asp-for="Email"></label>
+            <input asp-for="Email" autocomplete="username" placeholder="name@example.com" />
+            <span asp-validation-for="Email" class="field-error"></span>
+
+            <label asp-for="Password"></label>
+            <input asp-for="Password" autocomplete="current-password" placeholder="Enter your password" />
+            <span asp-validation-for="Password" class="field-error"></span>
+
+            <label class="check-line"><input asp-for="RememberMe" /> Remember me on this device</label>
+            <button class="btn blue btn-wide" type="submit">Sign in</button>
+        </form>
+        <p class="auth-foot">New to MediCare? <a asp-action="SignUp">Create an account</a></p>
+    </div>
+</section>
+
+<section class="auth-shell" style="max-width:920px;margin-top:20px">
+    <div class="ui-card demo-credentials">
+        <div class="section-heading">
+            <div><span class="page-eyebrow">DEMO ACCESS</span><h2>Test accounts</h2></div>
+            <span class="pill">Development only</span>
+        </div>
+        @if (ViewBag.UsesFakeAccounts == true)
+        {
+            <div class="credential-grid">
+                <div><strong>Patient</strong><code>ahmed@example.com</code><code>Patient123!</code></div>
+                <div><strong>Doctor</strong><code>salma@example.com</code><code>Doctor123!</code></div>
+                <div><strong>Admin</strong><code>admin@medicare.test</code><code>Admin123!</code></div>
+                <div><strong>Pending doctor</strong><code>karim@example.com</code><code>Karim123!</code></div>
+            </div>
+            <p class="muted small-note">These accounts are held in the in-memory Fake store and reset when the app restarts.</p>
+        }
+        else
+        {
+            <div class="credential-grid">
+                <div><strong>Patient</strong><code>ahmed@example.com</code><code>@ViewBag.DemoPassword</code></div>
+                <div><strong>Doctor</strong><code>salma.hassan@medicare.local</code><code>@ViewBag.DemoPassword</code></div>
+                <div><strong>Admin</strong><code>admin@medicare.local</code><code>@ViewBag.DemoPassword</code></div>
+                <div><strong>Pending doctor</strong><code>karim.zaki@medicare.local</code><code>@ViewBag.DemoPassword</code></div>
+            </div>
+            <p class="muted small-note">Database demo users are created only when Database:SeedDemoData is enabled in Development. All seeded users share the password shown above.</p>
+        }
+    </div>
+</section>

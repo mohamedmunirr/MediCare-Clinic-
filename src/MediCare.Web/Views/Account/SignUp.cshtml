@@ -1,0 +1,108 @@
+@model SignUpViewModel
+@{
+    ViewData["Title"] = "Create account";
+    var specializations = ViewBag.Specializations as IReadOnlyList<SpecializationDto> ?? Array.Empty<SpecializationDto>();
+}
+<section class="auth-shell auth-shell-wide">
+    <div class="auth-intro">
+        <span class="eyebrow">JOIN MEDICARE</span>
+        <h1>Create your account</h1>
+        <p class="muted">@(ViewBag.UsesFakeAccounts ? "Development registration uses temporary in-memory accounts." : "Create a MediCare account. Patient profiles are saved to the database; doctor profiles remain pending until Admin approval.")</p>
+    </div>
+
+    <div class="ui-card auth-card">
+        <h2>Account details</h2>
+        <div asp-validation-summary="ModelOnly" class="validation-summary"></div>
+        <form asp-action="SignUp" method="post" class="stack-form" id="signup-form">
+
+            <div class="role-choice">
+                <label class="role-option"><input type="radio" asp-for="AccountType" value="Patient" /> <span><strong>Patient</strong><small>Book and manage your care</small></span></label>
+                <label class="role-option"><input type="radio" asp-for="AccountType" value="Doctor" /> <span><strong>Doctor</strong><small>Register your medical profile</small></span></label>
+            </div>
+            <span asp-validation-for="AccountType" class="field-error"></span>
+
+            <div class="form-grid">
+                <div class="form-field">
+                    <label asp-for="FullName"></label>
+                    <input asp-for="FullName" autocomplete="name" placeholder="Your full name" />
+                    <span asp-validation-for="FullName" class="field-error"></span>
+                </div>
+                <div class="form-field">
+                    <label asp-for="Email"></label>
+                    <input asp-for="Email" autocomplete="email" placeholder="name@example.com" />
+                    <span asp-validation-for="Email" class="field-error"></span>
+                </div>
+                <div class="form-field">
+                    <label asp-for="Phone"></label>
+                    <input asp-for="Phone" autocomplete="tel" placeholder="+20 100 000 0000" />
+                    <span asp-validation-for="Phone" class="field-error"></span>
+                </div>
+                <div class="form-field">
+                    <label asp-for="Password"></label>
+                    <input asp-for="Password" autocomplete="new-password" placeholder="At least 8 characters" />
+                    <span asp-validation-for="Password" class="field-error"></span>
+                </div>
+                <div class="form-field">
+                    <label asp-for="ConfirmPassword"></label>
+                    <input asp-for="ConfirmPassword" autocomplete="new-password" placeholder="Repeat your password" />
+                    <span asp-validation-for="ConfirmPassword" class="field-error"></span>
+                </div>
+            </div>
+
+            <div class="conditional-fields" data-account-fields="Patient">
+                <h3>Patient information</h3>
+                <div class="form-grid">
+                    <div class="form-field"><label asp-for="DateOfBirth"></label><input asp-for="DateOfBirth" type="date" /></div>
+                    <div class="form-field">
+                        <label asp-for="Gender"></label>
+                        <select asp-for="Gender"><option value="">Prefer not to say</option><option>Female</option><option>Male</option><option>Other</option></select>
+                    </div>
+                    <div class="form-field">
+                        <label asp-for="BloodType"></label>
+                        <select asp-for="BloodType"><option value="">Select blood type</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select>
+                    </div>
+                    <div class="form-field form-field-full"><label asp-for="Allergies"></label><textarea asp-for="Allergies" rows="2" placeholder="List any known allergies (optional)"></textarea></div>
+                </div>
+            </div>
+
+            <div class="conditional-fields" data-account-fields="Doctor">
+                <h3>Doctor information</h3>
+                <div class="form-grid">
+                    <div class="form-field">
+                        <label asp-for="SpecializationId"></label>
+                        <select asp-for="SpecializationId"><option value="">Choose specialization</option>@foreach (var item in specializations) { <option value="@item.Id">@item.Name</option> }</select>
+                        <span asp-validation-for="SpecializationId" class="field-error"></span>
+                    </div>
+                    <div class="form-field"><label asp-for="City"></label><input asp-for="City" placeholder="e.g. Mansoura" /><span asp-validation-for="City" class="field-error"></span></div>
+                    <div class="form-field"><label asp-for="Fee"></label><input asp-for="Fee" type="number" min="1" step="1" placeholder="450" /><span asp-validation-for="Fee" class="field-error"></span></div>
+                    <div class="form-field"><label asp-for="LicenseNumber"></label><input asp-for="LicenseNumber" placeholder="Medical license number" /><span asp-validation-for="LicenseNumber" class="field-error"></span></div>
+                </div>
+                <p class="notice">Doctor accounts are created as <strong>Pending</strong>. An Admin must approve the registration before the doctor can sign in.</p>
+            </div>
+
+            <button class="btn blue btn-wide" type="submit">Create account</button>
+        </form>
+        <p class="auth-foot">Already registered? <a asp-action="Login">Sign in</a></p>
+    </div>
+</section>
+
+@section Scripts {
+<script>
+(() => {
+    const form = document.getElementById('signup-form');
+    if (!form) return;
+    const radios = form.querySelectorAll('input[name="AccountType"]');
+    const sections = form.querySelectorAll('[data-account-fields]');
+    const update = () => {
+        const selected = form.querySelector('input[name="AccountType"]:checked')?.value || 'Patient';
+        sections.forEach(section => {
+            const active = section.dataset.accountFields === selected;
+            section.hidden = !active;
+            section.querySelectorAll('input, select, textarea').forEach(input => input.disabled = !active);
+        });
+    };
+    radios.forEach(radio => radio.addEventListener('change', update));
+    update();
+})();
+</script>
+}

@@ -1,0 +1,13 @@
+@model ConfirmationViewModel
+@{
+    ViewData["Title"] = "Booking received";
+    var a = Model.Appointment;
+}
+<div class="card center">
+    <h1>Booking received</h1>
+    <p class="muted">The doctor will confirm your request. You will get a notification.</p>
+    <p class="ref">Reference <b>@a.BookingReference</b></p>
+    <p><b>@a.DoctorName</b> · @a.Specialty<br />@Model.LocalTime</p>
+    <p><span class="status s-pending">Pending</span></p>
+    <p><a class="btn" href="/Appointments">My appointments</a> <a class="btn ghost" href="/">Find another doctor</a></p>
+</div>

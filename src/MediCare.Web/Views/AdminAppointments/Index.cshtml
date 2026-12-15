@@ -1,0 +1,75 @@
+@using MediCare.Data.Enums
+@model AdminAppointmentsViewModel
+@inject MediCare.Services.Contracts.Common.IClinicClock Clock
+@{
+    ViewData["Title"] = "All appointments";
+    var statuses = new AppointmentStatus?[] { null, AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.Completed, AppointmentStatus.Cancelled, AppointmentStatus.Rejected };
+    var from = Model.From?.ToString("yyyy-MM-dd");
+    var to = Model.To?.ToString("yyyy-MM-dd");
+}
+<div class="dhead">
+    <div>
+        <div class="eyebrow">Admin</div>
+        <h1>All appointments.</h1>
+    </div>
+</div>
+
+<div class="pills">
+    @foreach (var s in statuses)
+    {
+        <a class="@(Model.Status == s ? "on" : "")" asp-action="Index" asp-route-status="@s" asp-route-from="@from" asp-route-to="@to" asp-route-q="@Model.Search">@(s?.ToString() ?? "All")</a>
+    }
+</div>
+
+<div class="card" style="margin-top:16px">
+    <form method="get" action="/Admin/Appointments" class="filters" role="search" style="margin-top:0">
+        @if (Model.Status is not null) { <input type="hidden" name="status" value="@Model.Status" /> }
+        <label>Search<input name="q" value="@Model.Search" placeholder="Patient or doctor name" /></label>
+        <label>From<input type="date" name="from" value="@from" /></label>
+        <label>To<input type="date" name="to" value="@to" /></label>
+        <button type="submit" class="btn dark sm">Apply</button>
+        @if (Model.Search is not null || Model.From is not null || Model.To is not null)
+        {
+            <a class="btn out sm" asp-action="Index" asp-route-status="@Model.Status">Clear</a>
+        }
+    </form>
+    <div class="tw" style="margin-top:0">
+        <table class="tbl">
+            <tr><th>Date &amp; time</th><th>Ref</th><th>Patient</th><th>Doctor</th><th>Specialization</th><th class="num">Fee</th><th>Status</th><th></th></tr>
+            @if (Model.Result.Items.Count == 0)
+            {
+                <tr><td colspan="8" class="muted">No appointments match these filters.</td></tr>
+            }
+            @foreach (var a in Model.Result.Items)
+            {
+                <tr>
+                    <td><b>@Clock.ToClinicTime(a.StartUtc).ToString("MMM d, yyyy · HH:mm")</b></td>
+                    <td>@a.BookingReference</td>
+                    <td>@a.PatientName</td>
+                    <td>@a.DoctorName</td>
+                    <td>@a.Specialty</td>
+                    <td class="num">@a.Fee.ToString("0.##") EGP</td>
+                    <td><partial name="_StatusTag" model="@a.Status.ToString()" /></td>
+                    <td class="ra">
+                        @if (a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed)
+                        {
+                            <details class="cancel">
+                                <summary class="no">Cancel</summary>
+                                <form method="post" asp-action="Cancel" asp-route-id="@a.Id">
+                                    <input type="hidden" name="status" value="@Model.Status" />
+                                    <input type="hidden" name="from" value="@from" />
+                                    <input type="hidden" name="to" value="@to" />
+                                    <input type="hidden" name="q" value="@Model.Search" />
+                                    <input type="hidden" name="page" value="@Model.Result.Page" />
+                                    <input name="reason" required maxlength="500" placeholder="Reason (sent to both sides)" aria-label="Cancellation reason for @a.BookingReference" />
+                                    <button type="submit" class="btn danger sm">Cancel visit</button>
+                                </form>
+                            </details>
+                        }
+                    </td>
+                </tr>
+            }
+        </table>
+    </div>
+    <partial name="_Pager" model="Model.Pager" />
+</div>

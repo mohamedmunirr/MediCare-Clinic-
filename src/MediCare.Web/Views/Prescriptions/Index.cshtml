@@ -1,0 +1,75 @@
+@using System.Globalization
+@model PrescriptionHistoryViewModel
+@inject IClinicClock Clock
+@{
+    ViewData["Title"] = "Prescriptions";
+    var retryUrl = Context.Request.Path + Context.Request.QueryString;
+}
+
+<div class="mycare-head">
+    <div>
+        <a class="ui-crumb" asp-controller="MyCare" asp-action="Index">← My care</a>
+        <div class="eyebrow mt-2">Documents</div>
+        <h1>Prescription history</h1>
+        <p class="ui-lede mb-0">
+            @if (!string.IsNullOrWhiteSpace(Model.PatientName))
+            {
+                <text>@Model.PatientName · </text>
+            }
+            View and print prescriptions issued during your clinic visits (Cairo time).
+        </p>
+    </div>
+    <a class="btn soft" asp-controller="MyCare" asp-action="Index">Back to My care</a>
+</div>
+
+@if (Model.Error is not null)
+{
+    @await Html.PartialAsync("_UiState", UiStateModel.Error(
+        "We could not load your prescriptions",
+        Model.Error,
+        "Try again",
+        retryUrl))
+}
+else if (Model.Prescriptions.Count == 0)
+{
+    @await Html.PartialAsync("_UiState", UiStateModel.Empty(
+        "No prescriptions yet",
+        "Prescriptions issued by your doctors will appear here once recorded.",
+        "Back to My care",
+        "/MyCare"))
+}
+else
+{
+    <section class="ui-card rx-container" aria-labelledby="rx-history-heading">
+        <div class="ui-toolbar">
+            <div>
+                <h2 id="rx-history-heading" class="mb-1">All prescriptions</h2>
+                <p class="muted mb-0">@Model.Prescriptions.Count @(Model.Prescriptions.Count == 1 ? "prescription" : "prescriptions")</p>
+            </div>
+        </div>
+
+        <div class="d-grid gap-2">
+            @foreach (var rx in Model.Prescriptions)
+            {
+                var issuedLocal = Clock.ToClinicTime(rx.IssuedAtUtc);
+                var validUntil = issuedLocal.AddDays(rx.ValidDays);
+                var isExpired = Clock.ToClinicTime(Clock.UtcNow) > validUntil;
+                <div class="docrow">
+                    <div class="fi" aria-hidden="true">RX</div>
+                    <div class="docrow__body">
+                        <strong>@rx.Number · @rx.Diagnosis</strong>
+                        <small class="muted">
+                            @issuedLocal.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) · @rx.DoctorName ·
+                            @rx.Items.Count @(rx.Items.Count == 1 ? "medication" : "medications") ·
+                            Valid @rx.ValidDays days (until @validUntil.ToString("d MMM yyyy", CultureInfo.InvariantCulture))
+                        </small>
+                    </div>
+                    <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                        @await Html.PartialAsync("_UiStatus", isExpired ? "Completed" : "Confirmed")
+                        <a class="btn dark sm" asp-controller="Prescriptions" asp-action="Print" asp-route-id="@rx.Id">View &amp; print</a>
+                    </div>
+                </div>
+            }
+        </div>
+    </section>
+}

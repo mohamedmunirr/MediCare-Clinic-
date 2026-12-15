@@ -1,0 +1,93 @@
+﻿@model MediCare.Web.ViewModels.CreatePrescriptionViewModel
+
+@{
+    ViewData["Title"] = "Create Prescription";
+}
+
+<div class="page-heading">
+    <div>
+        <span class="page-eyebrow">DOCTOR SPACE</span>
+        <h1>Create Prescription</h1>
+        <p class="muted">Add medication details for your patient.</p>
+    </div>
+</div>
+
+<div class="card">
+    <form asp-action="Create" method="post">
+        @Html.AntiForgeryToken()
+
+        <input type="hidden" asp-for="MedicalRecordId" />
+
+        <div asp-validation-summary="All" class="text-danger mb-3"></div>
+
+        <div class="mb-3">
+            <label asp-for="ValidDays" class="form-label">
+                Prescription Validity (Days)
+            </label>
+            <input asp-for="ValidDays" class="form-control" type="number" min="1" max="365" />
+            <span asp-validation-for="ValidDays" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Notes" class="form-label">
+                Notes
+            </label>
+            <textarea asp-for="Notes" class="form-control" rows="3"></textarea>
+        </div>
+
+        <hr />
+
+        <h4>Medication</h4>
+
+        @for (var i = 0; i < Model.Items.Count; i++)
+        {
+            <div class="border rounded p-3 mb-3">
+
+                <h5>Medication @(i + 1)</h5>
+
+                <div class="mb-3">
+                    <label asp-for="Items[i].Medication" class="form-label">
+                        Medication Name
+                    </label>
+                    <input asp-for="Items[i].Medication" class="form-control" />
+                    <span asp-validation-for="Items[i].Medication" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Items[i].Dosage" class="form-label">
+                        Dosage
+                    </label>
+                    <input asp-for="Items[i].Dosage" class="form-control" />
+                    <span asp-validation-for="Items[i].Dosage" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Items[i].Frequency" class="form-label">
+                        Frequency
+                    </label>
+                    <input asp-for="Items[i].Frequency" class="form-control" />
+                    <span asp-validation-for="Items[i].Frequency" class="text-danger"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Items[i].DurationDays" class="form-label">
+                        Duration (Days)
+                    </label>
+                    <input asp-for="Items[i].DurationDays" class="form-control" type="number" min="1" max="365" />
+                    <span asp-validation-for="Items[i].DurationDays" class="text-danger"></span>
+                </div>
+
+            </div>
+        }
+
+        <button type="submit" class="btn btn-primary">
+            Save Prescription
+        </button>
+
+        <a asp-controller="MyPatients"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+            Cancel
+        </a>
+    </form>
+</div>

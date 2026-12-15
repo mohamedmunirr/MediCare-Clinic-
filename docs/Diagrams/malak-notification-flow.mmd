@@ -1,0 +1,17 @@
+flowchart TD
+    A[Feature raises event] --> B[INotificationFactory builds NotificationRequest]
+    B --> C[INotificationService.PublishAsync]
+    C --> D[Save inbox row in SQL Server]
+    D --> E[Load notification preferences]
+    E --> F{In-app enabled?}
+    F -->|Yes| G[Call IRealtimeNotifier]
+    F -->|No| H[Skip in-app]
+    G --> I{SMS enabled?}
+    H --> I
+    I -->|Yes| J[Call ISmsSender]
+    I -->|No| K[Skip SMS]
+    J --> L{Email enabled?}
+    K --> L
+    L -->|Yes| M[Call IEmailSender]
+    L -->|No| N[Finish]
+    M --> N

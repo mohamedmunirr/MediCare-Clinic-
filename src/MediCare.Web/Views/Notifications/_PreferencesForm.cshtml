@@ -1,0 +1,9 @@
+@model NotificationPreferencesEditViewModel
+<form asp-controller="Notifications" asp-action="Preferences" method="post" class="stack-form">
+    <input asp-for="ReturnUrl" type="hidden" />
+    <label class="check-line"><input asp-for="InApp" /> In-app notifications</label>
+    <label class="check-line"><input asp-for="Email" /> Email notifications</label>
+    <label class="check-line"><input asp-for="Sms" /> SMS notifications</label>
+    <label class="check-line"><input asp-for="Reminder" /> Appointment reminders (24 hours before)</label>
+    <button class="btn" type="submit">Save preferences</button>
+</form>

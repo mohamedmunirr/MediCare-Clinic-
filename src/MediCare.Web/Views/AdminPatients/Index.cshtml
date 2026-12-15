@@ -1,0 +1,61 @@
+@model AdminPatientsViewModel
+@{
+    ViewData["Title"] = "Patients";
+    string Initials(string n) { var s = string.Concat(n.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => x[0])); return s.Length > 2 ? s[..2] : s; }
+    var filters = new (bool? Value, string Label)[] { (null, "All"), (true, "Active"), (false, "Suspended") };
+}
+<div class="dhead">
+    <div>
+        <div class="eyebrow">Admin</div>
+        <h1>Patients.</h1>
+    </div>
+</div>
+
+<div class="kgrid">
+    <div class="kpi k0"><small>Registered</small><b>@Model.Counts.Registered</b></div>
+    <div class="kpi k1"><small>Active</small><b>@Model.Counts.Active</b></div>
+    <div class="kpi k2"><small>Access suspended</small><b>@Model.Counts.Suspended</b></div>
+</div>
+
+<div class="card" style="margin-top:16px">
+    <form method="get" action="/Admin/Patients" role="search">
+        @if (Model.Active is not null) { <input type="hidden" name="active" value="@Model.Active.ToString()!.ToLowerInvariant()" /> }
+        <input class="inp" name="q" value="@Model.Search" aria-label="Search patients" placeholder="Search by name, ID or phone" style="margin:0" />
+    </form>
+    <div class="pills">
+        @foreach (var f in filters)
+        {
+            <a class="@(Model.Active == f.Value ? "on" : "")" asp-action="Index" asp-route-active="@f.Value?.ToString().ToLowerInvariant()" asp-route-q="@Model.Search">@f.Label</a>
+        }
+    </div>
+    <div class="tw">
+        <table class="tbl">
+            <tr><th>Patient</th><th>ID</th><th>Phone</th><th class="num">Visits</th><th>Access</th><th></th></tr>
+            @if (Model.Result.Items.Count == 0)
+            {
+                <tr><td colspan="6" class="muted">No patients match. Clear the search or pick another filter.</td></tr>
+            }
+            @foreach (var row in Model.Result.Items)
+            {
+                var p = row.Patient;
+                <tr>
+                    <td><span class="who"><span class="pa a@(p.Id % 3)">@Initials(p.FullName)</span><b>@p.FullName</b></span></td>
+                    <td>MC-@p.Id.ToString("000000")</td>
+                    <td>@p.Phone</td>
+                    <td class="num">@row.Visits</td>
+                    <td><partial name="_StatusTag" model="@(p.IsActive ? "Active" : "Suspended")" /></td>
+                    <td class="ra">
+                        <form method="post" asp-action="SetAccess" asp-route-id="@p.Id">
+                            <input type="hidden" name="grant" value="@((!p.IsActive).ToString().ToLowerInvariant())" />
+                            <input type="hidden" name="q" value="@Model.Search" />
+                            <input type="hidden" name="active" value="@Model.Active?.ToString().ToLowerInvariant()" />
+                            <input type="hidden" name="page" value="@Model.Result.Page" />
+                            <button type="submit" class="btn @(p.IsActive ? "danger" : "dark") sm">@(p.IsActive ? "Suspend" : "Restore access")</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </table>
+    </div>
+    <partial name="_Pager" model="Model.Pager" />
+</div>

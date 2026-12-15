@@ -1,0 +1,13 @@
+@* Owner: Natalie. KPI tile. Model = UiKpiModel. Tone: sand (default), blue, sky, caramel. *@
+@model UiKpiModel
+@{
+    var tone = Model.Tone is "blue" or "sky" or "caramel" ? Model.Tone : "sand";
+}
+<div class="ui-kpi ui-kpi--@tone">
+    <span class="ui-kpi__label">@Model.Label</span>
+    <strong class="ui-kpi__value">@Model.Value</strong>
+    @if (!string.IsNullOrWhiteSpace(Model.Hint))
+    {
+        <span class="ui-kpi__hint">@Model.Hint</span>
+    }
+</div>

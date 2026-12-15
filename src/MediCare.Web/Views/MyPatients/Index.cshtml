@@ -1,0 +1,100 @@
+@using MediCare.Web.Infrastructure
+@model MediCare.Web.ViewModels.MyPatientsViewModel
+
+@{
+    ViewData["Title"] = "My Patients";
+    var patients = Model.Patients.OrderBy(p => p.PatientName).ToList();
+}
+
+<div class="dp-head">
+    <div>
+        <div class="eyebrow">Doctor space</div>
+        <h1>My patients.</h1>
+        <p class="dp-head__sub">Patients who have booked appointments with you.</p>
+    </div>
+</div>
+
+@if (!patients.Any())
+{
+    <div class="card dp-card" style="margin-top:20px">
+        <p class="dp-empty">No patients found yet.</p>
+    </div>
+}
+else
+{
+    <div class="dp-grid" style="--dp-cols:1fr 1.5fr" id="patients">
+        <div class="card dp-card">
+            <input class="dp-search" id="patient-search" type="search" autocomplete="off"
+                   aria-label="Search patients" placeholder="Search by name or ID" />
+            <ul class="dp-plist" id="patient-list">
+                @for (var i = 0; i < patients.Count; i++)
+                {
+                    var p = patients[i];
+                    <li data-search="@((p.PatientName + " " + p.PatientId).ToLowerInvariant())">
+                        <button type="button" class="dp-pt" data-patient="@p.PatientId"
+                                aria-current="@(i == 0 ? "true" : "false")">
+                            <span class="pa" aria-hidden="true">@p.PatientName.Initials()</span>
+                            <span>
+                                <b>@p.PatientName</b>
+                                <small>ID @p.PatientId · @p.TotalAppointments @(p.TotalAppointments == 1 ? "appointment" : "appointments")</small>
+                            </span>
+                        </button>
+                    </li>
+                }
+            </ul>
+            <p class="dp-empty" id="patient-none" hidden>No patients match your search.</p>
+        </div>
+
+        <div class="card dp-card">
+            @for (var i = 0; i < patients.Count; i++)
+            {
+                var p = patients[i];
+                <article class="dp-detail" data-detail="@p.PatientId" @(i == 0 ? "" : "hidden")>
+                    <div class="dp-person">
+                        <span class="dp-arch" aria-hidden="true"><b>@p.PatientName.Initials()</b></span>
+                        <div>
+                            <h2>@p.PatientName</h2>
+                            <small class="muted">Patient ID @p.PatientId</small>
+                        </div>
+                        <a asp-controller="MedicalRecords" asp-action="Index" asp-route-patientId="@p.PatientId"
+                           class="btn dark sm">Medical records</a>
+                    </div>
+                    <div class="dp-vit">
+                        <div><small>Appointments</small><b>@p.TotalAppointments</b></div>
+                        <div><small>Last visit</small><b>@p.LastAppointment.ToString("dd MMM yyyy")</b></div>
+                        <div><small>Last status</small><b>@p.LastStatus</b></div>
+                    </div>
+                </article>
+            }
+        </div>
+    </div>
+}
+
+@section Scripts {
+<script>
+    (function () {
+        var root = document.getElementById('patients');
+        if (!root) return;
+        var buttons = root.querySelectorAll('[data-patient]');
+        var details = root.querySelectorAll('[data-detail]');
+        var items = root.querySelectorAll('#patient-list li');
+        var none = document.getElementById('patient-none');
+
+        function select(id) {
+            buttons.forEach(function (b) { b.setAttribute('aria-current', b.dataset.patient === id ? 'true' : 'false'); });
+            details.forEach(function (d) { d.hidden = d.dataset.detail !== id; });
+        }
+        buttons.forEach(function (b) { b.addEventListener('click', function () { select(b.dataset.patient); }); });
+
+        document.getElementById('patient-search').addEventListener('input', function (e) {
+            var q = e.target.value.trim().toLowerCase(), shown = 0;
+            items.forEach(function (li) {
+                var match = li.dataset.search.indexOf(q) > -1;
+                li.hidden = !match;
+                if (match) shown++;
+            });
+            none.hidden = shown !== 0;
+        });
+    })();
+</script>
+}

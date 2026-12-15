@@ -1,0 +1,386 @@
+@using System.Globalization
+@model MyCareIndexViewModel
+@inject IClinicClock Clock
+@{
+    ViewData["Title"] = "My care";
+    var retryUrl = Context.Request.Path + Context.Request.QueryString;
+    var clinicNow = Clock.ToClinicTime(Clock.UtcNow);
+    var firstName = string.IsNullOrWhiteSpace(Model.PatientName)
+        ? ""
+        : Model.PatientName.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? Model.PatientName;
+    var statuses = new List<UiPickerOption>
+    {
+        new("", "All statuses"),
+        new(AppointmentStatus.Pending.ToString(), "Pending"),
+        new(AppointmentStatus.Confirmed.ToString(), "Confirmed"),
+        new(AppointmentStatus.Completed.ToString(), "Completed"),
+        new(AppointmentStatus.Cancelled.ToString(), "Cancelled"),
+        new(AppointmentStatus.Rejected.ToString(), "Rejected")
+    };
+    var scopes = new List<UiPickerOption>
+    {
+        new("all", "Upcoming and past"),
+        new("upcoming", "Upcoming only"),
+        new("past", "Past only")
+    };
+
+    string FileTag(string fileName, string contentType)
+    {
+        var ext = System.IO.Path.GetExtension(fileName)?.TrimStart('.').ToUpperInvariant();
+        if (ext is "PDF") return "PDF";
+        if (contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase) || ext is "PNG" or "JPG" or "JPEG") return "IMG";
+        return string.IsNullOrWhiteSpace(ext) ? "DOC" : ext[..Math.Min(3, ext.Length)];
+    }
+
+    string FormatSize(long bytes)
+    {
+        if (bytes < 1024) return $"{bytes} B";
+        if (bytes < 1024 * 1024) return $"{bytes / 1024.0:0.#} KB";
+        return $"{bytes / (1024.0 * 1024.0):0.#} MB";
+    }
+}
+
+<div class="mycare-head">
+    <div>
+        <div class="eyebrow">@clinicNow.ToString("dddd, d MMMM yyyy", CultureInfo.InvariantCulture) · Cairo time</div>
+        <h1>@(string.IsNullOrWhiteSpace(firstName) ? "My care" : $"My care · {firstName}")</h1>
+        <p class="ui-lede mb-0">
+            Your appointments, medical records, prescriptions and documents in one read-only portal.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a class="btn soft" asp-controller="Prescriptions" asp-action="Index">Prescription history</a>
+        <a class="btn blue" asp-controller="Home" asp-action="Index">Find a doctor</a>
+    </div>
+</div>
+
+@if (Model.Error is not null)
+{
+    @await Html.PartialAsync("_UiState", UiStateModel.Error(
+                "We could not load your care summary",
+                Model.Error,
+                "Try again",
+                retryUrl))
+}
+else
+{
+    <section class="mb-4" aria-labelledby="care-kpi-heading">
+        <h2 id="care-kpi-heading" class="ui-sr">Care summary</h2>
+        <div class="row g-3">
+            <div class="col-6 col-lg-3">@await Html.PartialAsync("_UiKpi", new UiKpiModel("Upcoming", Model.UpcomingCount.ToString(), "blue", "Pending or confirmed"))</div>
+            <div class="col-6 col-lg-3">@await Html.PartialAsync("_UiKpi", new UiKpiModel("Past visits", Model.PastCount.ToString(), "sky", $"{Model.CompletedCount} completed"))</div>
+            <div class="col-6 col-lg-3">@await Html.PartialAsync("_UiKpi", new UiKpiModel("Medical records", Model.MedicalRecords.Count.ToString(), "caramel", "Read-only"))</div>
+            <div class="col-6 col-lg-3">@await Html.PartialAsync("_UiKpi", new UiKpiModel("Prescriptions", Model.Prescriptions.Count.ToString(), "sand", $"{Model.Documents.Count} documents"))</div>
+        </div>
+    </section>
+
+    <form method="get" action="/MyCare" class="ui-card mb-4" role="search" data-ui-busy data-ui-loading-target="#mycare-loading">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-5 col-lg-4">
+                <noscript>
+                    <label class="ui-label" for="mc-scope-fallback">View</label>
+                    <select id="mc-scope-fallback" class="ui-input" name="scope">
+                        @foreach (var opt in scopes)
+                        {
+                            <option value="@opt.Value" selected="@(Model.Scope == opt.Value)">@opt.Text</option>
+                        }
+                    </select>
+                </noscript>
+                @await Html.PartialAsync("_UiPicker", new UiPickerModel("pick-scope", "Choose view", "scope", "View", scopes, Model.Scope, "Show all"))
+            </div>
+            <div class="col-12 col-md-5 col-lg-4">
+                <noscript>
+                    <label class="ui-label" for="mc-status-fallback">Status</label>
+                    <select id="mc-status-fallback" class="ui-input" name="status">
+                        @foreach (var opt in statuses)
+                        {
+                            <option value="@opt.Value" selected="@(Model.StatusFilter?.ToString() == opt.Value)">@opt.Text</option>
+                        }
+                    </select>
+                </noscript>
+                @await Html.PartialAsync("_UiPicker", new UiPickerModel("pick-status", "Filter by status", "status", "Status", statuses, Model.StatusFilter?.ToString()))
+            </div>
+            <div class="col-12 col-md-2 col-lg-4 d-flex flex-wrap gap-2">
+                <button type="submit" class="btn blue" data-busy-text="Loading…">Apply</button>
+                @if (Model.HasFilters)
+                {
+                    <a class="btn soft" href="/MyCare">Clear</a>
+                }
+            </div>
+        </div>
+    </form>
+
+    <div id="mycare-loading" class="mb-4" hidden>
+        @await Html.PartialAsync("_UiState", UiStateModel.Loading("Loading your care records", "Updating your appointments, medical records and prescriptions."))
+    </div>
+
+    @if (Model.ShowUpcoming)
+    {
+        <section class="ui-card mb-4" aria-labelledby="upcoming-heading">
+            <div class="ui-toolbar">
+                <div>
+                    <h2 id="upcoming-heading" class="mb-1">Upcoming appointments</h2>
+                    <p class="muted mb-0">@Model.Upcoming.Count @(Model.Upcoming.Count == 1 ? "appointment" : "appointments") scheduled</p>
+                </div>
+            </div>
+
+            @if (Model.Upcoming.Count == 0)
+            {
+                @await Html.PartialAsync("_UiState", Model.HasFilters
+                        ? UiStateModel.Empty("No upcoming appointments match your filter", "Clear your filter to see all upcoming visits.", "Clear filters", "/MyCare")
+                        : UiStateModel.Empty("No upcoming appointments", "When you book a visit with an approved doctor, it will appear here.", "Find a doctor", "/"))
+            }
+            else
+            {
+                <div class="tw" role="region" aria-label="Upcoming appointments" tabindex="0">
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th>Reference</th>
+                                <th>Doctor</th>
+                                <th>Date &amp; time (Cairo)</th>
+                                <th>Type</th>
+                                <th class="num">Fee</th>
+                                <th>Status</th>
+                                <th class="ra">Doctor profile</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var a in Model.Upcoming)
+                            {
+                                var startLocal = Clock.ToClinicTime(a.StartUtc);
+                                var endLocal = Clock.ToClinicTime(a.EndUtc);
+                                <tr>
+                                    <td><strong>@a.BookingReference</strong></td>
+                                    <td>
+                                        <strong>@a.DoctorName</strong>
+                                        <div class="muted">@a.Specialty</div>
+                                    </td>
+                                    <td>
+                                        @startLocal.ToString("ddd, d MMM yyyy", CultureInfo.InvariantCulture)
+                                        <div class="muted">@startLocal.ToString("HH:mm", CultureInfo.InvariantCulture) – @endLocal.ToString("HH:mm", CultureInfo.InvariantCulture)</div>
+                                    </td>
+                                    <td>@a.Type</td>
+                                    <td class="num">@a.Fee.ToString("0.##") EGP</td>
+                                    <td>@await Html.PartialAsync("_UiStatus", a.Status.ToString())</td>
+                                    <td class="ra">
+                                        <a class="btn out sm" asp-controller="DoctorProfiles" asp-action="Profile" asp-route-id="@a.DoctorId">View</a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+
+    @if (Model.ShowPast)
+    {
+        <section class="ui-card mb-4" aria-labelledby="past-heading">
+            <div class="ui-toolbar">
+                <div>
+                    <h2 id="past-heading" class="mb-1">Past appointments</h2>
+                    <p class="muted mb-0">@Model.Past.Count @(Model.Past.Count == 1 ? "visit" : "visits") in history</p>
+                </div>
+            </div>
+
+            @if (Model.Past.Count == 0)
+            {
+                @await Html.PartialAsync("_UiState", Model.HasFilters
+                        ? UiStateModel.Empty("No past appointments match your filter", "Clear your filter to see your appointment history.", "Clear filters", "/MyCare")
+                        : UiStateModel.Empty("No past appointments yet", "Completed, cancelled and earlier visits will appear here."))
+            }
+            else
+            {
+                <div class="tw" role="region" aria-label="Past appointments" tabindex="0">
+                    <table class="tbl">
+                        <thead>
+                            <tr>
+                                <th>Reference</th>
+                                <th>Doctor</th>
+                                <th>Date &amp; time (Cairo)</th>
+                                <th>Type</th>
+                                <th>Reason</th>
+                                <th class="num">Fee</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var a in Model.Past)
+                            {
+                                var startLocal = Clock.ToClinicTime(a.StartUtc);
+                                <tr>
+                                    <td><strong>@a.BookingReference</strong></td>
+                                    <td>
+                                        <strong>@a.DoctorName</strong>
+                                        <div class="muted">@a.Specialty</div>
+                                    </td>
+                                    <td>@startLocal.ToString("ddd, d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)</td>
+                                    <td>@a.Type</td>
+                                    <td>@(string.IsNullOrWhiteSpace(a.Reason) ? "—" : a.Reason)</td>
+                                    <td class="num">@a.Fee.ToString("0.##") EGP</td>
+                                    <td>@await Html.PartialAsync("_UiStatus", a.Status.ToString())</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+
+    <div class="row g-4 align-items-start">
+        <div class="col-12 col-lg-7">
+            <section class="ui-card" aria-labelledby="records-heading">
+                <div class="ui-toolbar">
+                    <div>
+                        <h2 id="records-heading" class="mb-1">Medical records</h2>
+                        <p class="muted mb-0">Read-only visit summaries recorded by your doctors (Cairo time).</p>
+                    </div>
+                    <span class="ui-status ui-status--completed">Read-only</span>
+                </div>
+
+                @if (Model.RecordsError is not null)
+                {
+                    @await Html.PartialAsync("_UiState", UiStateModel.Error(
+                             "We could not load your medical records",
+                             Model.RecordsError,
+                             "Try again",
+                             retryUrl))
+                }
+                else if (Model.MedicalRecords.Count == 0)
+                {
+                    @await Html.PartialAsync("_UiState", UiStateModel.Empty(
+                             "No medical records yet",
+                             "Visit diagnoses, symptoms and treatment notes from completed appointments will appear here."))
+                }
+                else
+                {
+                    <div class="d-grid gap-3">
+                        @foreach (var record in Model.MedicalRecords)
+                        {
+                            var recordTime = Clock.ToClinicTime(record.CreatedAtUtc);
+                            var doctorLabel = Model.DoctorNames.TryGetValue(record.DoctorId, out var dName)
+                            ? dName
+                            : $"Doctor #{record.DoctorId}";
+
+                            <article class="ui-card ui-card--flat record-card">
+                                <div class="record-card__head">
+                                    <div>
+                                        <div class="eyebrow">@recordTime.ToString("ddd, d MMM yyyy · HH:mm", CultureInfo.InvariantCulture)</div>
+                                        <h3 class="record-card__title">@record.Diagnosis</h3>
+                                        <p class="muted mb-0">@doctorLabel · Visit #@record.AppointmentId</p>
+                                    </div>
+                                    <span class="ui-status ui-status--confirmed">@record.Documents.Count @(record.Documents.Count == 1 ? "file" : "files")</span>
+                                </div>
+
+                                <dl class="record-card__details">
+                                    <div>
+                                        <dt>Symptoms</dt>
+                                        <dd>@(string.IsNullOrWhiteSpace(record.Symptoms) ? "Not recorded" : record.Symptoms)</dd>
+                                    </div>
+                                    <div>
+                                        <dt>Treatment notes</dt>
+                                        <dd>@(string.IsNullOrWhiteSpace(record.TreatmentNotes) ? "No additional notes" : record.TreatmentNotes)</dd>
+                                    </div>
+                                </dl>
+                            </article>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+
+        <div class="col-12 col-lg-5 d-grid gap-4">
+            <section class="ui-card" aria-labelledby="prescriptions-heading">
+                <div class="ui-toolbar">
+                    <div>
+                        <h2 id="prescriptions-heading" class="mb-1">Prescriptions</h2>
+                        <p class="muted mb-0">Open a prescription to view or print it.</p>
+                    </div>
+                    <a class="btn soft sm" asp-controller="Prescriptions" asp-action="Index">All</a>
+                </div>
+
+                @if (Model.PrescriptionsError is not null)
+                {
+                    @await Html.PartialAsync("_UiState", UiStateModel.Error(
+                             "We could not load your prescriptions",
+                             Model.PrescriptionsError,
+                             "Try again",
+                             retryUrl))
+                }
+                else if (Model.Prescriptions.Count == 0)
+                {
+                    @await Html.PartialAsync("_UiState", UiStateModel.Empty(
+                             "No prescriptions yet",
+                             "Prescriptions issued after your visits will appear here."))
+                }
+                else
+                {
+                    <div class="d-grid gap-2">
+                        @foreach (var rx in Model.Prescriptions)
+                        {
+                            var issuedLocal = Clock.ToClinicTime(rx.IssuedAtUtc);
+                            <div class="docrow">
+                                <div class="fi" aria-hidden="true">RX</div>
+                                <div class="docrow__body">
+                                    <strong>@rx.Number · @rx.Diagnosis</strong>
+                                    <small class="muted">@rx.DoctorName · @issuedLocal.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture) · @rx.Items.Count @(rx.Items.Count == 1 ? "item" : "items")</small>
+                                </div>
+                                <a class="btn soft sm" asp-controller="Prescriptions" asp-action="Print" asp-route-id="@rx.Id">Open</a>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="ui-card" aria-labelledby="documents-heading">
+                <div class="ui-toolbar">
+                    <div>
+                        <h2 id="documents-heading" class="mb-1">Documents</h2>
+                        <p class="muted mb-0">Lab results and attachments linked to your medical records.</p>
+                    </div>
+                </div>
+
+                @if (Model.RecordsError is not null)
+                {
+                    @await Html.PartialAsync("_UiState", UiStateModel.Error(
+                             "We could not load your documents",
+                             Model.RecordsError,
+                             "Try again",
+                             retryUrl))
+                }
+                else if (Model.Documents.Count == 0)
+                {
+                    @await Html.PartialAsync("_UiState", UiStateModel.Empty(
+                             "No documents uploaded yet",
+                             "Attachments such as lab results or scans added by your doctor will appear here."))
+                }
+                else
+                {
+                    <div class="d-grid gap-2">
+                        @foreach (var doc in Model.Documents)
+                        {
+                            var docLocal = Clock.ToClinicTime(doc.CreatedAtUtc);
+                            <div class="docrow">
+                                <div class="fi" aria-hidden="true">@FileTag(doc.FileName, doc.ContentType)</div>
+                                <div class="docrow__body">
+                                    <strong>@doc.FileName</strong>
+                                    <small class="muted">@doc.DoctorLabel · @docLocal.ToString("d MMM yyyy", CultureInfo.InvariantCulture) · @FormatSize(doc.SizeBytes)</small>
+                                </div>
+                                <a class="btn soft sm"
+                                   asp-controller="MyCare"
+                                   asp-action="DownloadDocument"
+                                   asp-route-documentId="@doc.Id"
+                                   aria-label="Download @doc.FileName">
+                                    Download
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+}

@@ -1,0 +1,97 @@
+@model MediCare.Web.ViewModels.EditDoctorProfileViewModel
+
+@{
+    ViewData["Title"] = "Edit Doctor Profile";
+    var hasPhoto = !string.IsNullOrWhiteSpace(Model.CurrentImageUrl);
+}
+
+<form asp-controller="Dashboard" asp-action="EditDoctorProfile" method="post" enctype="multipart/form-data" id="doctorProfileForm">
+    @Html.AntiForgeryToken()
+
+    <div class="dp-head">
+        <div>
+            <div class="eyebrow">Doctor portal</div>
+            <h1>Edit profile.</h1>
+            <p class="dp-head__sub">Update your professional information and photo.</p>
+        </div>
+        <div class="dp-actions">
+            <a asp-controller="Dashboard" asp-action="Doctor" class="btn soft">Cancel</a>
+            <button type="submit" class="btn dark">Save changes</button>
+        </div>
+    </div>
+
+    <div asp-validation-summary="ModelOnly" class="dp-alert" role="alert" style="margin-top:16px"></div>
+
+    <div class="dp-grid" style="--dp-cols:1.4fr 1fr">
+        <div class="card dp-card">
+            <h2>Professional information</h2>
+
+            <div class="dp-two" style="margin-top:14px">
+                <div class="dp-field">
+                    <label class="lbl" asp-for="City">City</label>
+                    <input class="inp" asp-for="City" type="text" placeholder="Enter your city" autocomplete="address-level2" />
+                    <span asp-validation-for="City" class="dp-err"></span>
+                </div>
+                <div class="dp-field">
+                    <label class="lbl" asp-for="Hospital">Hospital / Clinic</label>
+                    <input class="inp" asp-for="Hospital" type="text" placeholder="Enter hospital or clinic name" />
+                    <span asp-validation-for="Hospital" class="dp-err"></span>
+                </div>
+                <div class="dp-field">
+                    <label class="lbl" asp-for="Fee">Consultation fee (EGP)</label>
+                    <input class="inp" asp-for="Fee" type="number" min="0" step="0.01" placeholder="Enter consultation fee" />
+                    <span asp-validation-for="Fee" class="dp-err"></span>
+                </div>
+                <div class="dp-field">
+                    <label class="lbl" asp-for="YearsExperience">Years of experience</label>
+                    <input class="inp" asp-for="YearsExperience" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Enter years of experience" />
+                    <small class="dp-hint">A whole number between 0 and 80.</small>
+                    <span asp-validation-for="YearsExperience" class="dp-err"></span>
+                </div>
+            </div>
+
+            <div class="dp-field">
+                <label class="lbl" asp-for="Bio">Professional bio</label>
+                <textarea class="inp" asp-for="Bio" placeholder="Write a short description about your experience and specialization..."></textarea>
+                <span asp-validation-for="Bio" class="dp-err"></span>
+            </div>
+        </div>
+
+        <div class="card dp-card">
+            <h2>Profile photo</h2>
+            <div class="dp-photo" style="margin-top:14px">
+                <div class="dp-photo__arch" id="doctorPhotoFrame" data-has-photo="@(hasPhoto ? "true" : "false")">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="2" /><path d="M4 18l5-5 4 4 3-3 4 4" /></svg>
+                    @if (hasPhoto)
+                    {
+                        <img id="doctorPhotoPreview" src="@Model.CurrentImageUrl" alt="Current profile photo" />
+                    }
+                    else
+                    {
+                        <img id="doctorPhotoPreview" alt="Profile photo preview" hidden />
+                    }
+                </div>
+                <div style="width:100%;text-align:left">
+                    <label class="lbl" asp-for="ProfileImage">Choose a new photo</label>
+                    <input class="inp" asp-for="ProfileImage" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
+                    <small class="dp-hint">JPG, PNG or WEBP, up to 5 MB. Leave empty to keep your current photo.</small>
+                    <span asp-validation-for="ProfileImage" class="dp-err"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@section Scripts {
+<script>
+    document.getElementById('ProfileImage')?.addEventListener('change', function () {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) { alert('Image size must not exceed 5 MB.'); this.value = ''; return; }
+        var img = document.getElementById('doctorPhotoPreview');
+        img.src = URL.createObjectURL(file);
+        img.hidden = false;
+        document.getElementById('doctorPhotoFrame').dataset.hasPhoto = 'true';
+    });
+</script>
+}

@@ -1,0 +1,299 @@
+@model MediCare.Web.ViewModels.DoctorScheduleViewModel
+@using MediCare.Data.Enums
+@inject MediCare.Services.Contracts.Common.IClinicClock Clock
+@{
+    ViewData["Title"] = "Schedule";
+
+    var days = Enumerable.Range(0, 7)
+        .Select(offset => Model.WeekStart.Date.AddDays(offset))
+        .ToList();
+
+    var weeklyMap = Model.Schedule.Weekly.ToDictionary(w => w.Day, w => w);
+
+    bool IsVacationDate(DateTime date)
+    {
+        var d = DateOnly.FromDateTime(date);
+        return Model.Schedule.Vacations.Any(v => d >= v.From && d <= v.To);
+    }
+
+    var activeHours = Model.Schedule.Weekly.Where(w => !w.IsOff).ToList();
+    var minHour = activeHours.Any() ? activeHours.Min(w => w.From.Hours) : 9;
+    var maxHour = activeHours.Any() ? Math.Max(activeHours.Max(w => w.To.Hours), minHour + 1) : 17;
+
+    if (Model.Appointments.Any())
+    {
+        minHour = Math.Min(minHour, Model.Appointments.Min(a => Clock.ToClinicTime(a.StartUtc).Hour));
+        maxHour = Math.Max(maxHour, Model.Appointments.Max(a => Clock.ToClinicTime(a.StartUtc).Hour) + 1);
+    }
+
+    var hours = Enumerable.Range(minHour, Math.Max(1, maxHour - minHour)).ToList();
+
+    var pendingCount = Model.Appointments.Count(a => a.Status == AppointmentStatus.Pending);
+    var confirmedCount = Model.Appointments.Count(a => a.Status == AppointmentStatus.Confirmed);
+    var completedCount = Model.Appointments.Count(a => a.Status == AppointmentStatus.Completed);
+
+    var prevWeek = Model.WeekStart.AddDays(-7).ToString("yyyy-MM-dd");
+    var nextWeek = Model.WeekStart.AddDays(7).ToString("yyyy-MM-dd");
+    var todayClinic = Clock.ToClinicTime(Clock.UtcNow).Date;
+}
+
+<div class="dhead">
+    <div>
+        <div class="eyebrow">Week of @Model.WeekStart.ToString("dd MMM") – @Model.WeekEnd.AddDays(-1).ToString("dd MMM yyyy")</div>
+        <h1>Schedule.</h1>
+    </div>
+    <div class="xa">
+        <a class="btn out sm" asp-controller="Schedule" asp-action="Index" asp-route-week="@prevWeek">← Previous</a>
+        <a class="btn soft sm" asp-controller="Schedule" asp-action="Index">This week</a>
+        <a class="btn out sm" asp-controller="Schedule" asp-action="Index" asp-route-week="@nextWeek">Next →</a>
+    </div>
+</div>
+
+@if (TempData["DashboardMessage"] != null)
+{
+    <div class="alert ok" role="status" style="margin-top:16px;">@TempData["DashboardMessage"]</div>
+}
+
+<div class="kgrid">
+    <div class="kpi k0">
+        <small>Appointments this week</small>
+        <b>@Model.Appointments.Count</b>
+    </div>
+    <div class="kpi">
+        <small>Pending confirmation</small>
+        <b>@pendingCount</b>
+    </div>
+    <div class="kpi k2">
+        <small>Confirmed visits</small>
+        <b>@confirmedCount</b>
+    </div>
+    <div class="kpi k3">
+        <small>Completed visits</small>
+        <b>@completedCount</b>
+    </div>
+</div>
+
+<div class="doc-summary-grid">
+    <div style="display:grid; gap:20px;">
+        <div class="card">
+            <div class="row-head" style="margin-bottom:14px;">
+                <h3 style="font-size:22px;">Weekly timetable</h3>
+                <span class="pill" style="margin-left:auto;">@Model.Schedule.SlotMinutes min / slot · Cairo time</span>
+            </div>
+
+            <div class="sg-wrap">
+                <div class="sg">
+                    <div></div>
+                    @foreach (var day in days)
+                    {
+                        var isToday = day.Date == todayClinic;
+                        var dayRule = weeklyMap.GetValueOrDefault(day.DayOfWeek);
+                        var isOff = (dayRule?.IsOff ?? true) || IsVacationDate(day);
+
+                        <div class="sg-head @(isToday ? "is-today" : "") @(isOff ? "is-off" : "")">
+                            @day.ToString("ddd dd")
+                        </div>
+                    }
+
+                    @foreach (var hour in hours)
+                    {
+                        <div class="sg-time">@($"{hour:00}:00")</div>
+
+                        @foreach (var day in days)
+                        {
+                            var dayRule = weeklyMap.GetValueOrDefault(day.DayOfWeek);
+                            var isOff = (dayRule?.IsOff ?? true) || IsVacationDate(day);
+
+                            var slotAppts = Model.Appointments
+                                .Select(a => new { Appt = a, LocalStart = Clock.ToClinicTime(a.StartUtc) })
+                                .Where(x => x.LocalStart.Date == day.Date
+                                            && x.LocalStart.Hour == hour
+                                            && x.Appt.Status != AppointmentStatus.Cancelled
+                                            && x.Appt.Status != AppointmentStatus.Rejected)
+                                .OrderBy(x => x.LocalStart)
+                                .ToList();
+
+                            if (slotAppts.Any())
+                            {
+                                var first = slotAppts.First();
+                                var stateClass = first.Appt.Status == AppointmentStatus.Pending
+                                    ? "is-pending"
+                                    : first.Appt.Status == AppointmentStatus.Completed
+                                        ? "is-completed"
+                                        : "";
+
+                                <a class="sg-cell bk @stateClass"
+                                   asp-controller="MedicalRecords"
+                                   asp-action="Index"
+                                   asp-route-patientId="@first.Appt.PatientId"
+                                   title="@first.Appt.PatientName (@first.LocalStart.ToString("HH:mm")) – @first.Appt.Status">
+                                    <span>@first.Appt.PatientName</span>
+                                    <small>@first.LocalStart.ToString("HH:mm") · @first.Appt.Status</small>
+                                </a>
+                            }
+                            else
+                            {
+                                <div class="sg-cell @(isOff ? "is-off" : "")"></div>
+                            }
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="row-head">
+                <h3 style="font-size:22px;">Week appointments</h3>
+                @if (pendingCount > 0)
+                {
+                    <span class="badge b-p">@pendingCount pending</span>
+                }
+            </div>
+
+            @if (!Model.Appointments.Any())
+            {
+                <div class="list">
+                    <div class="it">
+                        <div>
+                            <b>No appointments scheduled this week</b>
+                            <small>Use the week navigation above to inspect other weeks.</small>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="list">
+                    @{ var idx = 0; }
+                    @foreach (var appt in Model.Appointments.OrderBy(a => a.StartUtc))
+                    {
+                        var startLocal = Clock.ToClinicTime(appt.StartUtc);
+                        var endLocal = Clock.ToClinicTime(appt.EndUtc);
+                        var initials = string.Concat(appt.PatientName
+                            .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                            .Select(s => char.ToUpperInvariant(s[0]))
+                            .Take(2));
+                        if (string.IsNullOrWhiteSpace(initials)) { initials = "PT"; }
+
+                        var isCurrent = appt.Status == AppointmentStatus.Confirmed && startLocal.Date == todayClinic;
+
+                        <div class="it @(isCurrent ? "now" : "")">
+                            <span class="pa a@(idx % 3)">@initials</span>
+                            <div style="min-width:180px;">
+                                <b>@appt.PatientName</b>
+                                <small>
+                                    @startLocal.ToString("ddd dd MMM · HH:mm") – @endLocal.ToString("HH:mm") · @appt.Type
+                                    @if (!string.IsNullOrWhiteSpace(appt.Reason))
+                                    {
+                                        <span> · @appt.Reason</span>
+                                    }
+                                </small>
+                            </div>
+
+                            <div class="sp">
+                                <span class="tg t-@appt.Status">@appt.Status</span>
+
+                                @if (appt.Status == AppointmentStatus.Pending)
+                                {
+                                    <form asp-controller="Schedule" asp-action="Confirm" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@appt.Id" />
+                                        <button type="submit" class="btn dark sm">Confirm</button>
+                                    </form>
+                                    <form asp-controller="Schedule" asp-action="Reject" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@appt.Id" />
+                                        <button type="submit" class="btn danger sm">Reject</button>
+                                    </form>
+                                }
+                                else if (appt.Status == AppointmentStatus.Confirmed)
+                                {
+                                    <a class="btn blue sm"
+                                       asp-controller="VisitRecord"
+                                       asp-action="Create"
+                                       asp-route-appointmentId="@appt.Id">Start visit</a>
+
+                                    <form asp-controller="Schedule" asp-action="Complete" method="post">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="id" value="@appt.Id" />
+                                        <button type="submit" class="btn soft sm">Complete</button>
+                                    </form>
+                                }
+
+                                <a class="btn out sm"
+                                   asp-controller="MedicalRecords"
+                                   asp-action="Index"
+                                   asp-route-patientId="@appt.PatientId">Records</a>
+                            </div>
+                        </div>
+                        idx++;
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <div style="display:grid; gap:20px; align-content:start;">
+        <div class="card">
+            <h3 style="font-size:22px;">Working hours</h3>
+            <div class="list">
+                @foreach (var day in Enum.GetValues<DayOfWeek>())
+                {
+                    var item = weeklyMap.GetValueOrDefault(day);
+                    var isOff = item is null || item.IsOff;
+
+                    <div class="it">
+                        <div>
+                            <b>@day</b>
+                            <small>
+                                @(isOff
+                                    ? "Day off"
+                                    : $"{item!.From:hh\\:mm} – {item.To:hh\\:mm}")
+                            </small>
+                        </div>
+                        <div class="sp">
+                            <span class="ui-status @(isOff ? "" : "ui-status--active")">
+                                @(isOff ? "Off" : "Open")
+                            </span>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <h3 style="font-size:22px;">Vacation days</h3>
+            @if (!Model.Schedule.Vacations.Any())
+            {
+                <div class="list">
+                    <div class="it">
+                        <div>
+                            <b>No blocked dates</b>
+                            <small>All scheduled working days are open for patient booking.</small>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="list">
+                    @foreach (var vac in Model.Schedule.Vacations)
+                    {
+                        <div class="it">
+                            <div>
+                                <b>@vac.From.ToString("dd MMM yyyy") – @vac.To.ToString("dd MMM yyyy")</b>
+                                <small>Blocked from patient booking</small>
+                            </div>
+                            <div class="sp">
+                                <span class="badge b-p">Blocked</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            <p class="muted" style="font-size:12px; margin-top:12px;">
+                Blocked days automatically disappear from the patient booking calendar.
+            </p>
+        </div>
+    </div>
+</div>

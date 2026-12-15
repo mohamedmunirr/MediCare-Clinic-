@@ -1,0 +1,85 @@
+@using MediCare.Data.Enums
+@using MediCare.Services.Contracts.Admin
+@model AdminDoctorsViewModel
+@{
+    ViewData["Title"] = "Doctors";
+    var statuses = new DoctorStatus?[] { null, DoctorStatus.Pending, DoctorStatus.Approved, DoctorStatus.Suspended, DoctorStatus.Rejected };
+    string Initials(string n) { var s = string.Concat(n.Replace("Dr. ", "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => x[0])); return s.Length > 2 ? s[..2] : s; }
+    string Label(DoctorAdminAction a) => a.ToString();
+    string BtnClass(DoctorAdminAction a) => a is DoctorAdminAction.Reject or DoctorAdminAction.Suspend ? "danger" : "dark";
+}
+<div class="dhead">
+    <div>
+        <div class="eyebrow">Admin</div>
+        <h1>Doctors.</h1>
+    </div>
+</div>
+
+<div class="dgrid2" style="grid-template-columns:1.7fr 1fr">
+    <div class="card">
+        <form method="get" action="/Admin/Doctors" role="search">
+            @if (Model.Status is not null) { <input type="hidden" name="status" value="@Model.Status" /> }
+            <input class="inp" name="q" value="@Model.Search" aria-label="Search doctors" placeholder="Search by name, specialization or city" style="margin:0" />
+        </form>
+        <div class="pills">
+            @foreach (var s in statuses)
+            {
+                <a class="@(Model.Status == s ? "on" : "")" asp-action="Index" asp-route-status="@s" asp-route-q="@Model.Search">@(s?.ToString() ?? "All")</a>
+            }
+        </div>
+        <div class="tw">
+            <table class="tbl">
+                <tr><th>Doctor</th><th>Specialization</th><th>City</th><th class="num">Fee</th><th>Status</th></tr>
+                @if (Model.Doctors.Count == 0)
+                {
+                    <tr><td colspan="5" class="muted">No doctors match. Clear the search or pick another status.</td></tr>
+                }
+                @for (var i = 0; i < Model.Doctors.Count; i++)
+                {
+                    var d = Model.Doctors[i];
+                    <tr class="@(Model.Selected?.Id == d.Id ? "sel" : "")">
+                        <td><a class="who" asp-action="Index" asp-route-status="@Model.Status" asp-route-q="@Model.Search" asp-route-selected="@d.Id"><span class="pa a@(d.Id % 3)">@Initials(d.FullName)</span><b>@d.FullName</b></a></td>
+                        <td>@d.Specialty</td>
+                        <td>@d.City</td>
+                        <td class="num">@d.Fee.ToString("0.##") EGP</td>
+                        <td><partial name="_StatusTag" model="@d.Status.ToString()" /></td>
+                    </tr>
+                }
+            </table>
+        </div>
+    </div>
+
+    <div class="card" style="align-self:start">
+        @if (Model.Selected is null)
+        {
+            <h3>Doctor details</h3>
+            <div class="list"><div class="it"><div><b>Select a doctor</b><small>Choose a row to see their details and actions.</small></div></div></div>
+        }
+        else
+        {
+            var d = Model.Selected;
+            <div class="dpt" style="margin-top:0">
+                <div class="pt" style="width:84px;height:100px;border-radius:42px 42px 0 0"><b>@Initials(d.FullName)</b></div>
+                <div>
+                    <h3>@d.FullName</h3>
+                    <small class="muted">@d.Specialty · @d.City</small>
+                    <div style="margin-top:8px"><partial name="_StatusTag" model="@d.Status.ToString()" /></div>
+                </div>
+            </div>
+            <div class="kv"><span>Hospital</span><b>@(d.Hospital ?? "Not set")</b></div>
+            <div class="kv"><span>Experience</span><b>@(d.YearsExperience is int y ? $"{y} years" : "Not set")</b></div>
+            <div class="kv"><span>Fee</span><b>@d.Fee.ToString("0.##") EGP</b></div>
+            <div class="kv"><span>Slot length</span><b>@d.SlotMinutes min</b></div>
+            <div class="actions">
+                @foreach (var a in Model.SelectedActions)
+                {
+                    <form method="post" asp-action="Apply" asp-route-id="@d.Id" asp-route-doctorAction="@a">
+                        <input type="hidden" name="status" value="@Model.Status" />
+                        <input type="hidden" name="q" value="@Model.Search" />
+                        <button type="submit" class="btn @BtnClass(a) sm">@Label(a)</button>
+                    </form>
+                }
+            </div>
+        }
+    </div>
+</div>

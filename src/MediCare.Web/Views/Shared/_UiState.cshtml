@@ -1,0 +1,27 @@
+@* Owner: Natalie. Empty, loading and error block. Model = UiStateModel (use UiStateModel.Empty / .Loading / .Error). *@
+@model UiStateModel
+@{
+    var kind = Model.Kind.ToString().ToLowerInvariant();
+    var isLoading = Model.Kind == UiStateKind.Loading;
+    var icon = Model.Kind == UiStateKind.Error ? "!" : "?";
+}
+<div class="ui-state ui-state--@kind" role="@(Model.Kind == UiStateKind.Error ? "alert" : "status")" aria-busy="@(isLoading ? "true" : null)">
+    @if (isLoading)
+    {
+        <h2>@Model.Title</h2>
+        @if (!string.IsNullOrWhiteSpace(Model.Message)) { <p>@Model.Message</p> }
+        <div class="ui-skeleton-row" aria-hidden="true">
+            <div class="ui-skeleton"></div><div class="ui-skeleton"></div><div class="ui-skeleton"></div>
+        </div>
+    }
+    else
+    {
+        <span class="ui-state__icon" aria-hidden="true">@icon</span>
+        <h2>@Model.Title</h2>
+        @if (!string.IsNullOrWhiteSpace(Model.Message)) { <p>@Model.Message</p> }
+        @if (!string.IsNullOrWhiteSpace(Model.ActionText) && !string.IsNullOrWhiteSpace(Model.ActionHref))
+        {
+            <a class="btn blue" href="@Model.ActionHref">@Model.ActionText</a>
+        }
+    }
+</div>

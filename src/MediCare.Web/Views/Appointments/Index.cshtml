@@ -1,0 +1,46 @@
+@using MediCare.Data.Enums
+@model AppointmentsViewModel
+@inject MediCare.Services.Contracts.Common.IClinicClock Clock
+@{
+    ViewData["Title"] = "My appointments";
+    string Tab(string t) => Model.Tab == t ? "tab on" : "tab";
+    string Css(AppointmentStatus s) => s switch
+    {
+        AppointmentStatus.Confirmed => "s-confirmed", AppointmentStatus.Pending => "s-pending",
+        AppointmentStatus.Completed => "s-done", _ => "s-cancelled"
+    };
+}
+<h1>My appointments</h1>
+<nav class="tabs left" aria-label="Appointment filter">
+    <a class="@Tab("upcoming")" href="?tab=upcoming">Upcoming</a>
+    <a class="@Tab("past")" href="?tab=past">Past</a>
+    <a class="@Tab("cancelled")" href="?tab=cancelled">Cancelled</a>
+</nav>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="card empty">No appointments here yet. <a href="/">Find a doctor</a> to book one.</div>
+}
+else
+{
+    <div class="list">
+        @foreach (var a in Model.Items)
+        {
+            var when = Clock.ToClinicTime(a.StartUtc);
+            <article class="appt-row card">
+                <div class="grow">
+                    <b>@a.DoctorName</b>
+                    <div class="muted">@a.Specialty · @when.ToString("ddd d MMM yyyy, HH:mm") · @a.BookingReference</div>
+                </div>
+                <span class="status @Css(a.Status)">@a.Status</span>
+                @if (a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed && a.StartUtc > Model.NowUtc)
+                {
+                    <a class="btn ghost" href="/Appointments/Reschedule/@a.Id">Reschedule</a>
+                    <form method="post" asp-action="Cancel" asp-route-id="@a.Id" onsubmit="return confirm('Cancel this appointment?');">
+                        <button class="btn danger" type="submit">Cancel</button>
+                    </form>
+                }
+            </article>
+        }
+    </div>
+}

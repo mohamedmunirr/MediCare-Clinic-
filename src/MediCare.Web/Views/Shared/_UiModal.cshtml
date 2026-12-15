@@ -1,0 +1,13 @@
+@* Owner: Natalie. The one confirm dialog, rendered once by _Layout.
+   Put data-ui-confirm="Message" on a button or link and it asks first. Optional: data-ui-confirm-title,
+   data-ui-confirm-ok (button text), data-ui-confirm-tone="danger". Put the attribute on the submit button, not on the form. *@
+<dialog id="ui-confirm" class="ui-modal" aria-labelledby="ui-confirm-title" aria-describedby="ui-confirm-text">
+    <div class="ui-dialog__panel">
+        <h2 id="ui-confirm-title">Are you sure?</h2>
+        <p id="ui-confirm-text" class="muted"></p>
+        <div class="ui-dialog__actions">
+            <button type="button" class="btn soft" data-ui-confirm-cancel>Keep it</button>
+            <button type="button" class="btn blue" data-ui-confirm-ok>Confirm</button>
+        </div>
+    </div>
+</dialog>

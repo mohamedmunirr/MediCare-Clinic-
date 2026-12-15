@@ -1,0 +1,119 @@
+@model BookViewModel
+@{
+    ViewData["Title"] = Model.RescheduleId is null ? "Book an appointment" : "Reschedule";
+    var d = Model.Doctor;
+    var initials = string.Concat(d.Name.Replace("Dr. ", "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(s => s[0])).PadRight(2, 'D')[..2].ToUpperInvariant();
+}
+
+<div class="bk-head">
+    <a class="back" href="@(Model.RescheduleId is null ? "/" : "/Appointments")">← Back</a>
+    <div class="eyebrow">Step 2 of 3 · @(Model.RescheduleId is null ? "Pick a day and a time" : "Pick a new day and time")</div>
+</div>
+
+<div class="book" id="booking-app"
+     data-slots-url="@Model.SlotsUrl"
+     data-slot-minutes="@d.SlotMinutes"
+     data-prefill-start="@Model.PrefillStartUtc"
+     data-prefill-when="@Model.PrefillWhen">
+
+    <!-- Column 1: Doctor Card -->
+    <aside class="card dcard">
+        <div class="pt"><b>@initials</b></div>
+        <h3>@d.Name</h3>
+        <small class="muted">@d.Specialty</small>
+        <div class="pillrow">
+            <span class="pill-fee">Fee @d.Fee.ToString("0") EGP</span>
+            <span class="pill-city">@d.City</span>
+        </div>
+        <hr class="bk-hr" />
+        <div class="bk-hours">
+            <b>Visit details</b>
+            <span>Duration: @d.SlotMinutes min per slot</span>
+            <span>Free times are outlined; booked times are crossed out.</span>
+        </div>
+    </aside>
+
+    <!-- Column 2: Day & Time Picker + Form Inputs -->
+    <div class="bk-main">
+        <h2 class="bk-h2">Choose a day</h2>
+        <div class="days" id="days" role="tablist" aria-label="Available days">
+            <span class="thumb" id="dthumb" aria-hidden="true"></span>
+        </div>
+
+        <h2 class="bk-h2" style="margin-bottom:12px">Choose a time</h2>
+        <div id="tgroups" aria-live="polite">
+            <p class="muted">Loading available times…</p>
+        </div>
+
+        @if (Model.RescheduleId is null)
+        {
+            <div class="bk-extra">
+                <div>
+                    <label class="eyebrow bk-lbl" for="bk-type">Visit type</label>
+                    <select id="bk-type" name="Type" form="booking-form" class="bk-select">
+                        <option value="Consultation">Consultation</option>
+                        <option value="FollowUp">Follow-up</option>
+                        <option value="Emergency">Emergency</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="eyebrow bk-lbl" for="bk-reason">Note for the doctor (optional)</label>
+                    <textarea id="bk-reason" name="Reason" form="booking-form" maxlength="500" rows="3" placeholder="Reason for the visit…"></textarea>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Column 3: Live Ticket Preview & Submit -->
+    <aside class="tkwrap">
+        <div class="tk" id="tk">
+            <div class="stamp">BOOKED</div>
+            <div class="body">
+                <div class="eyebrow">@(Model.RescheduleId is null ? "Appointment" : "Reschedule")</div>
+                <div class="big"><span class="flip" id="tdate">Select a day</span></div>
+                <div class="tk-time"><span class="flip" id="ttime">Pick a time slot</span></div>
+
+                <div class="tk-rows">
+                    <div class="row"><span>Doctor</span><b>@d.Name</b></div>
+                    <div class="row"><span>Specialty</span><b>@d.Specialty</b></div>
+                    <div class="row"><span>Location</span><b>@d.City</b></div>
+                    <div class="row"><span>Fee</span><b>@d.Fee.ToString("0") EGP</b></div>
+                </div>
+            </div>
+
+            <div class="perf"></div>
+
+            <div class="stub">
+                <div class="eyebrow">Booking summary</div>
+                <div class="tk-code">@d.SlotMinutes min visit</div>
+                <div class="bars" id="bars" aria-hidden="true"></div>
+                <small class="muted" style="font-size:11px;display:block;margin-top:8px">Show your reference at reception</small>
+            </div>
+        </div>
+
+        <div class="tk-actions">
+            @if (Model.RescheduleId is int rid)
+            {
+                <form id="booking-form" method="post" asp-controller="Appointments" asp-action="Reschedule">
+                    <input type="hidden" name="AppointmentId" value="@rid" />
+                    <input type="hidden" name="Start" id="dlg-start" value="@Model.PrefillStartUtc" />
+                    <button class="btn dark bk-submit" id="confirm-btn" type="submit" disabled>Confirm new time</button>
+                </form>
+                <a class="btn soft bk-back-btn" href="/Appointments">Cancel</a>
+            }
+            else
+            {
+                <form id="booking-form" method="post" asp-controller="Book" asp-action="Create">
+                    <input type="hidden" name="DoctorId" value="@d.Id" />
+                    <input type="hidden" name="Start" id="dlg-start" value="@Model.PrefillStartUtc" />
+                    <button class="btn dark bk-submit" id="confirm-btn" type="submit" disabled>Confirm booking</button>
+                </form>
+                <a class="btn soft bk-back-btn" href="/">Back</a>
+            }
+        </div>
+    </aside>
+</div>
+
+@section Scripts {
+    <script src="~/js/book.js" asp-append-version="true"></script>
+}

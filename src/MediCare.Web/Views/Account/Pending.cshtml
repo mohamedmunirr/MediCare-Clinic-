@@ -1,0 +1,18 @@
+@model PendingRegistrationViewModel
+@{
+    ViewData["Title"] = "Doctor registration pending";
+}
+<section class="narrow-page">
+    <div class="card status-card">
+        <div class="status-icon">◷</div>
+        <span class="page-eyebrow">REGISTRATION RECEIVED</span>
+        <h1>Your doctor account is pending approval</h1>
+        <p>Hello <strong>@Model.FullName</strong>, your registration has been saved in the demo environment.</p>
+        <div class="detail-list">
+            <div><span>Email</span><strong>@Model.Email</strong></div>
+            <div><span>Account status</span><strong class="status-pending">Pending</strong></div>
+        </div>
+        <p class="muted">Ask the demo Admin to approve your doctor profile. After approval, sign in using the email and password you registered with to open your Doctor Dashboard.</p>
+        <div class="actions-row"><a class="btn" asp-action="Login">Go to sign in</a><a class="btn btn-quiet" asp-controller="Home" asp-action="Index">Back to Home</a></div>
+    </div>
+</section>

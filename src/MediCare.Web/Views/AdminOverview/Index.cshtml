@@ -1,0 +1,102 @@
+@model AdminOverviewViewModel
+@inject MediCare.Services.Contracts.Common.IClinicClock Clock
+@{
+    ViewData["Title"] = "Clinic overview";
+    var s = Model.Summary;
+    var clinicNow = Clock.ToClinicTime(Clock.UtcNow);
+    string Money(decimal v) => v >= 1000 ? (v / 1000m).ToString("0.#") + "K" : v.ToString("0");
+}
+<div class="dhead">
+    <div>
+        <div class="eyebrow">@clinicNow.ToString("MMMM yyyy")</div>
+        <h1>Clinic overview.</h1>
+    </div>
+    <div class="xa">
+        <form method="get" action="/Admin/Overview" class="year-form">
+            <label class="lbl" for="year">Year</label>
+            <select id="year" name="year" onchange="this.form.submit()">
+                @foreach (var y in Model.Years)
+                {
+                    <option value="@y" selected="@(y == Model.Year)">@y</option>
+                }
+            </select>
+            <noscript><button type="submit" class="btn out sm">Show</button></noscript>
+        </form>
+        <a class="btn out sm" href="/Admin/Reports/export?format=pdf&amp;year=@Model.Year">Export PDF</a>
+        <a class="btn dark sm" href="/Admin/Reports/export?format=xlsx&amp;year=@Model.Year">Export Excel</a>
+    </div>
+</div>
+
+<div class="kgrid">
+    <div class="kpi k0"><small>Appointments this month</small><b>@Model.ThisMonthAppointments</b></div>
+    <div class="kpi k1"><small>Active doctors</small><b>@s.ActiveDoctors</b></div>
+    <div class="kpi k2"><small>Registered patients</small><b>@s.Patients</b></div>
+    <div class="kpi k3"><small>Revenue (EGP)</small><b title="@s.Revenue.ToString("N2") EGP">@Money(s.Revenue)</b></div>
+</div>
+
+<div id="overview" data-year="@Model.Year" data-current-month="@(Model.IsCurrentYear ? clinicNow.Month : 0)">
+    <div class="dgrid2" style="grid-template-columns:2fr 1fr">
+        <section class="card">
+            <h3>Monthly appointments · @Model.Year</h3>
+            <div class="chart tall"><canvas id="ch-monthly" role="img" aria-label="Appointments and paid revenue per month in @Model.Year"></canvas></div>
+        </section>
+        <section class="card">
+            <h3>Top specializations</h3>
+            <div class="chart"><canvas id="ch-specs" role="img" aria-label="Share of appointments by specialization"></canvas></div>
+        </section>
+    </div>
+
+    <div class="dgrid3">
+        <section class="card">
+            <h3>Top doctors</h3>
+            <div class="chart"><canvas id="ch-doctors" role="img" aria-label="Doctors with the most appointments"></canvas></div>
+        </section>
+        <section class="card">
+            <h3>Patients</h3>
+            <div class="chart half"><canvas id="ch-gender" role="img" aria-label="Patients by gender"></canvas></div>
+            <div class="chart half"><canvas id="ch-ages" role="img" aria-label="Patients by age band"></canvas></div>
+        </section>
+        <section class="card">
+            <h3>Revenue · @Model.Year</h3>
+            <div class="kv"><span>Paid</span><b id="rev-paid" class="num">…</b></div>
+            <div class="kv"><span>Pending</span><b id="rev-pending" class="num">…</b></div>
+            <div class="chart"><canvas id="ch-revenue" role="img" aria-label="Paid revenue by specialization"></canvas></div>
+        </section>
+    </div>
+    <p id="overview-error" class="alert err" role="alert" hidden>The charts could not load. Refresh the page to try again.</p>
+</div>
+
+<section class="card" style="margin-top:20px">
+    <div class="row-head">
+        <h3>Doctors waiting for approval</h3>
+        <span class="badge b-p">@Model.PendingDoctors.Count</span>
+        <a class="see-all" href="/Admin/Doctors">See all doctors →</a>
+    </div>
+    @if (Model.PendingDoctors.Count == 0)
+    {
+        <div class="list"><div class="it"><div><b>No registrations waiting</b><small>New doctor requests will appear here.</small></div></div></div>
+    }
+    else
+    {
+        <div class="tw">
+            <table class="tbl">
+                <tr><th>Doctor</th><th>Specialization</th><th>City</th><th class="num">Fee</th><th></th></tr>
+                @foreach (var d in Model.PendingDoctors)
+                {
+                    <tr>
+                        <td><b>@d.FullName</b></td>
+                        <td>@d.Specialty</td>
+                        <td>@d.City</td>
+                        <td class="num">@d.Fee.ToString("0.##") EGP</td>
+                        <td class="ra"><a class="btn dark sm" href="/Admin/Doctors?status=Pending&amp;selected=@d.Id">Review</a></td>
+                    </tr>
+                }
+            </table>
+        </div>
+    }
+</section>
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.js" asp-append-version="true"></script>
+    <script src="~/js/admin-overview.js" asp-append-version="true"></script>
+}

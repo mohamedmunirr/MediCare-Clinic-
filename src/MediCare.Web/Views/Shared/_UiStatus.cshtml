@@ -1,0 +1,7 @@
+@* Owner: Natalie. Status pill. Model = the status text (Confirmed, Pending, Cancelled, Completed, Rejected, Approved, Suspended, Active).
+   The text always shows, so the meaning never depends on colour alone. *@
+@model string
+@{
+    var key = new string((Model ?? "").Where(char.IsLetter).ToArray()).ToLowerInvariant();
+}
+<span class="ui-status ui-status--@key">@Model</span>

@@ -1,0 +1,158 @@
+@using MediCare.Web.Infrastructure
+@model DoctorListViewModel
+@inject IClinicClock Clock
+@{
+    ViewData["Title"] = "Find a doctor";
+    var clinicToday = Clock.ToClinicTime(Clock.UtcNow).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var specialties = new List<UiPickerOption> { new("", "Any") };
+    specialties.AddRange(Model.Specializations.Select(s => new UiPickerOption(s.Id.ToString(), s.Name)));
+    var retryUrl = Context.Request.Path + Context.Request.QueryString;
+    var doctors = Model.Doctors;
+    var nextAvailable = doctors.Items
+        .Where(x => x.NextSlotUtc is not null)
+        .OrderBy(x => x.NextSlotUtc)
+        .Select(x => x.NextSlotUtc!.Value)
+        .FirstOrDefault();
+
+    var heroImageUrl = ViewBag.HeroImageUrl as string;
+    var secondaryImageUrl = ViewBag.SecondaryImageUrl as string;
+}
+<section class="proto-hero" aria-label="Welcome">
+    <div>
+        <div class="eyebrow">Mansoura &amp; Cairo · @doctors.Total @(doctors.Total == 1 ? "doctor" : "doctors") · open today</div>
+        <h1>Care that<em>keeps time.</em></h1>
+        <p class="proto-hero__sub">Find a doctor, pick a time that fits your day, and keep every record in one place.</p>
+        <form method="get" action="/" class="proto-ticket home-search" role="search" data-ui-busy>
+            <div class="fld">
+                <noscript>
+                    <label class="ui-label" for="f-specialty-fallback">Specialty</label>
+                    <select id="f-specialty-fallback" class="ui-input" name="SpecializationId">
+                        <option value="">Any</option>
+                        @foreach (var s in Model.Specializations)
+                        {
+                            <option value="@s.Id" selected="@(Model.Filter.SpecializationId == s.Id)">@s.Name</option>
+                        }
+                    </select>
+                </noscript>
+                @await Html.PartialAsync("_UiPicker", new UiPickerModel("pick-specialty", "Choose a specialty", "SpecializationId", "Specialty", specialties, Model.Filter.SpecializationId?.ToString()))
+            </div>
+            <div class="fld">
+                <label class="ui-label" for="f-city">Location</label>
+                <input id="f-city" class="ui-input" type="search" name="City" value="@Model.Filter.City" maxlength="100" autocomplete="off" placeholder="Anywhere" />
+            </div>
+            <div class="fld">
+                <label class="ui-label" for="f-date">When</label>
+                <input id="f-date" class="ui-input" type="date" name="Date" value="@(Model.Filter.Date?.ToString("yyyy-MM-dd"))" min="@clinicToday" />
+            </div>
+            <div class="fld">
+                <label class="ui-label" for="f-name">Doctor</label>
+                <input id="f-name" class="ui-input" type="search" name="Name" value="@Model.Filter.Name" maxlength="100" autocomplete="off" placeholder="Any name" />
+            </div>
+            <div class="proto-ticket__actions">
+                <button type="submit" class="btn dark" data-go="book" data-find>Find a doctor</button>
+                @if (Model.HasFilters)
+                {
+                    <a class="btn soft" href="/">Clear</a>
+                }
+            </div>
+        </form>
+    </div>
+    <div class="proto-hphoto" aria-hidden="true">
+        <div class="proto-hphoto__frame@(string.IsNullOrWhiteSpace(heroImageUrl) ? "" : " proto-hphoto__frame--photo")">
+            @if (!string.IsNullOrWhiteSpace(heroImageUrl))
+            {
+                <img class="proto-hphoto__img" src="@heroImageUrl" alt="" />
+            }
+            else
+            {
+                <span class="proto-arch proto-arch--sm"></span>
+                <span class="proto-arch proto-arch--lg">
+                    <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></svg>
+                </span>
+                <span class="proto-arch proto-arch--md"></span>
+            }
+
+            @if (!string.IsNullOrWhiteSpace(secondaryImageUrl))
+            {
+                <img class="proto-hphoto__thumb" src="@secondaryImageUrl" alt="" />
+            }
+        </div>
+        @if (nextAvailable != default)
+        {
+            <div class="proto-chipf proto-chipf--left"><i></i>Next free · @Clock.ToClinicTime(nextAvailable).ToString("ddd HH:mm", System.Globalization.CultureInfo.InvariantCulture)</div>
+        }
+        else
+        {
+            <div class="proto-chipf proto-chipf--left"><i></i>Instant booking</div>
+        }
+        <div class="proto-chipf proto-chipf--right"><i></i>@doctors.Total @(doctors.Total == 1 ? "doctor" : "doctors") available</div>
+    </div>
+</section>
+
+<section aria-label="Doctors">
+    <div class="proto-sec-h">
+        <h2>Available this week</h2>
+        <a class="ui-link" href="/">See all doctors &rarr;</a>
+    </div>
+
+@if (Model.Error is not null)
+{
+    @await Html.PartialAsync("_UiState", UiStateModel.Error("We could not load the doctors", Model.Error, "Try again", retryUrl))
+}
+else if (doctors.Items.Count == 0)
+{
+    @await Html.PartialAsync("_UiState", Model.HasFilters
+            ? UiStateModel.Empty("No doctors match your search", "Try another specialty, a nearby city or a different day.", "Clear search", "/")
+            : UiStateModel.Empty("No doctors are listed yet", "Approved doctors will appear here. Please check back soon."))
+}
+else
+{
+    <ul class="home-grid">
+        @foreach (var d in doctors.Items)
+        {
+            <li>
+                <article class="ui-card doc-card">
+                    <div class="doc-card__top">
+                        <span class="doc-arch" aria-hidden="true">
+                            @if (!string.IsNullOrWhiteSpace(d.ImageUrl))
+                            {
+                                <img class="doc-arch__img" src="@d.ImageUrl" alt="" />
+                            }
+                            else
+                            {
+                                <span>@d.Name.Initials()</span>
+                            }
+                        </span>
+                        <div>
+                            <h3 class="doc-card__name">@d.Name</h3>
+                            <p class="doc-card__spec muted">@d.Specialty, @d.City</p>
+                        </div>
+                    </div>
+                    <dl class="doc-card__facts">
+                        <div><dt>Consultation</dt><dd>@d.Fee.ToString("0.##") EGP</dd></div>
+                        <div>
+                            <dt>@(Model.Filter.Date is null ? "Next opening" : "First opening")</dt>
+                            <dd>
+                                @if (d.NextSlotUtc is DateTime next)
+                                {
+                                    @Clock.ToClinicTime(next).ToString("ddd d MMM, HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                                }
+                                else
+                                {
+                                    <span class="muted">None in 2 weeks</span>
+                                }
+                            </dd>
+                        </div>
+                    </dl>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a class="btn blue flex-fill" href="/Book/@d.Id" aria-label="Book an appointment with @d.Name">Book appointment</a>
+                        <a class="btn soft flex-fill" asp-controller="DoctorProfiles" asp-action="Profile" asp-route-id="@d.Id" aria-label="View profile of @d.Name">View profile</a>
+                    </div>
+                </article>
+            </li>
+        }
+    </ul>
+    @await Html.PartialAsync("_Pager", new PagerModel(doctors.Page, doctors.PageSize, doctors.Total))
+}
+</section>
+

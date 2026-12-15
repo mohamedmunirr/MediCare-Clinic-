@@ -1,0 +1,11 @@
+@* Owner: Natalie. Toggle switch. Model = UiSwitchModel. A native checkbox with role="switch", so keyboard and screen readers work. *@
+@model UiSwitchModel
+@{
+    var id = Model.Id ?? "switch-" + Model.Name;
+}
+<label class="ui-switch" for="@id">
+    <input id="@id" type="checkbox" role="switch" name="@Model.Name" value="true" checked="@Model.IsOn" data-on="@Model.OnText" data-off="@Model.OffText" />
+    <span class="ui-switch__track" aria-hidden="true"></span>
+    <span class="ui-switch__label">@Model.Label</span>
+    <span class="ui-switch__state" data-ui-switch-state>@(Model.IsOn ? Model.OnText : Model.OffText)</span>
+</label>

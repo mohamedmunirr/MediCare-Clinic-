@@ -1,0 +1,111 @@
+@model AdminSettingsViewModel
+@{
+    ViewData["Title"] = "Settings";
+    var s = Model.Settings;
+    var toggles = new (string Name, string Label, string Hint, bool On)[]
+    {
+        (nameof(s.SmsEnabled), "SMS reminders", "Sent through Twilio", s.SmsEnabled),
+        (nameof(s.EmailEnabled), "Email notifications", "Sent through SendGrid", s.EmailEnabled),
+        (nameof(s.ApproveDoctorsManually), "Approve new doctors manually", "Hidden until reviewed", s.ApproveDoctorsManually),
+        (nameof(s.AllowDarkMode), "Allow dark mode", "Show the theme toggle to users", s.AllowDarkMode),
+    };
+}
+<div class="dhead">
+    <div>
+        <div class="eyebrow">Admin</div>
+        <h1>Settings.</h1>
+    </div>
+</div>
+
+<div class="dgrid2" style="grid-template-columns:1fr 1.2fr">
+    <div class="card">
+        <h3>Specializations</h3>
+        <form method="post" asp-action="AddSpecialization" class="row-form">
+            <input class="inp" name="name" required maxlength="100" aria-label="New specialization" placeholder="e.g. Neurology" style="margin:0" />
+            <button type="submit" class="btn dark">Add</button>
+        </form>
+        <div class="list">
+            @if (Model.Specializations.Count == 0)
+            {
+                <div class="it"><div><b>No specializations yet</b><small>Add the first one above.</small></div></div>
+            }
+            @foreach (var sp in Model.Specializations)
+            {
+                <div class="it">
+                    <div><b>@sp.Name</b><small>@sp.DoctorCount @(sp.DoctorCount == 1 ? "doctor" : "doctors")</small></div>
+                    <div class="sp">
+                        @if (sp.DoctorCount == 0)
+                        {
+                            <form method="post" asp-action="RemoveSpecialization" asp-route-id="@sp.Id">
+                                <button type="submit" class="btn out sm">Remove</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <small title="Move its doctors to another specialization first">In use</small>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <form class="card" method="post" asp-action="Save" enctype="multipart/form-data" style="align-self:start">
+        <h3>Clinic settings</h3>
+        <label class="lbl" for="ClinicName">Clinic name</label>
+        <input class="inp" id="ClinicName" name="ClinicName" value="@s.ClinicName" required maxlength="150" />
+        <div class="two">
+            <div>
+                <label class="lbl" for="DefaultSlotMinutes">Default slot (minutes)</label>
+                <input class="inp" id="DefaultSlotMinutes" name="DefaultSlotMinutes" type="number" min="5" max="240" value="@s.DefaultSlotMinutes" required />
+            </div>
+            <div>
+                <label class="lbl" for="ReminderHours">Reminder (hours before)</label>
+                <input class="inp" id="ReminderHours" name="ReminderHours" type="number" min="1" max="168" value="@s.ReminderHours" required />
+            </div>
+        </div>
+        <h3 style="margin-top:20px">Home page images</h3>
+        @foreach (var im in new[] { (Field: "HeroImageFile", Label: "Hero image", Url: s.HeroImageUrl), (Field: "SecondaryImageFile", Label: "Secondary image", Url: s.SecondaryImageUrl) })
+        {
+            <label class="lbl" for="@im.Field">@im.Label</label>
+            @if (!string.IsNullOrWhiteSpace(im.Url))
+            {
+                <img id="@(im.Field)Preview" src="@im.Url" alt="@im.Label preview" style="display:block;width:100%;height:150px;object-fit:cover;border-radius:12px;margin-bottom:8px" />
+            }
+            else
+            {
+                <img id="@(im.Field)Preview" alt="@im.Label preview" hidden style="display:block;width:100%;height:150px;object-fit:cover;border-radius:12px;margin-bottom:8px" />
+                <small class="muted" id="@(im.Field)Empty" style="display:block;margin-bottom:8px">No image yet. The default artwork is shown.</small>
+            }
+            <input class="inp" type="file" id="@im.Field" name="@im.Field" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                   data-preview="@(im.Field)Preview" data-empty="@(im.Field)Empty" />
+        }
+        <small class="muted" style="display:block;margin-top:6px">JPG, PNG or WEBP, up to 5 MB. Leave empty to keep the current image.</small>
+        <div class="list">
+            @foreach (var t in toggles)
+            {
+                <label class="it" for="@t.Name">
+                    <div><b>@t.Label</b><small>@t.Hint</small></div>
+                    <div class="sp"><input type="checkbox" class="sw" role="switch" id="@t.Name" name="@t.Name" value="true" checked="@t.On" /></div>
+                </label>
+            }
+        </div>
+        <button type="submit" class="btn blue" style="margin-top:16px">Save changes</button>
+    </form>
+</div>
+
+@section Scripts {
+<script>
+    document.querySelectorAll('input[type=file][data-preview]').forEach(function (input) {
+        input.addEventListener('change', function () {
+            var file = input.files && input.files[0];
+            if (!file) return;
+            if (file.size > 5 * 1024 * 1024) { alert('Image size must not exceed 5 MB.'); input.value = ''; return; }
+            var img = document.getElementById(input.dataset.preview);
+            var hint = document.getElementById(input.dataset.empty);
+            img.src = URL.createObjectURL(file); img.hidden = false;
+            if (hint) hint.hidden = true;
+        });
+    });
+</script>
+}

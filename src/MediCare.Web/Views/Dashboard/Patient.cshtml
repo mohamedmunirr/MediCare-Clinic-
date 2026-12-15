@@ -1,0 +1,45 @@
+@model PatientDashboardViewModel
+@inject MediCare.Services.Contracts.Common.IClinicClock Clock
+@{
+    ViewData["Title"] = "Patient Dashboard";
+}
+<div class="dashboard-header">
+    <div><span class="eyebrow">PATIENT PORTAL</span><h1>Welcome, @Model.Profile.FullName</h1><p class="muted">Your patient dashboard and health profile.</p></div>
+    <span class="ui-status ui-status--active">Patient account · Active</span>
+</div>
+<div class="kgrid mb-4">
+    <div class="kpi k0"><small>Appointments</small><b>@Model.Appointments.Count</b></div>
+    <div class="kpi k1"><small>Unread notifications</small><b>@Model.UnreadNotifications</b></div>
+    <div class="kpi k2"><small>Account status</small><b>Active</b></div>
+</div>
+<div class="dashboard-grid">
+    <section class="card">
+        <div class="section-heading"><div><span class="page-eyebrow">YOUR INFORMATION</span><h2>Patient profile</h2></div><a class="btn btn-quiet btn-small" asp-controller="PatientProfile" asp-action="Index">Edit profile</a></div>
+        <div class="profile-facts">
+            <div><span>Full name</span><strong>@Model.Profile.FullName</strong></div>
+            <div><span>Email</span><strong>@Model.Profile.Email</strong></div>
+            <div><span>Phone</span><strong>@(Model.Profile.Phone ?? "Not provided")</strong></div>
+            <div><span>Date of birth</span><strong>@(Model.Profile.DateOfBirth?.ToString("dd MMM yyyy") ?? "Not provided")</strong></div>
+            <div><span>Blood type</span><strong>@(Model.Profile.BloodType ?? "Not provided")</strong></div>
+            <div><span>Allergies</span><strong>@(Model.Profile.Allergies ?? "None recorded")</strong></div>
+            <div><span>Medical history</span><strong>@(Model.Profile.MedicalHistory ?? "No history recorded")</strong></div>
+        </div>
+    </section>
+    <section class="card">
+        <div class="section-heading"><div><span class="page-eyebrow">YOUR CARE</span><h2>Appointments</h2></div><span class="pill">@Model.Appointments.Count total</span></div>
+        @if (Model.Appointments.Count == 0)
+        {
+            <p class="muted">No demo appointments found.</p>
+        }
+        else
+        {
+            <div class="table-wrap"><table><thead><tr><th>Doctor</th><th>Date</th><th>Status</th><th>Fee</th></tr></thead><tbody>
+            @foreach (var appointment in Model.Appointments)
+            {
+                <tr><td><strong>@appointment.DoctorName</strong><small>@appointment.Specialty</small></td><td>@Clock.ToClinicTime(appointment.StartUtc).ToString("dd MMM, HH:mm")</td><td><span class="status-chip">@appointment.Status</span></td><td>@appointment.Fee.ToString("0") EGP</td></tr>
+            }
+            </tbody></table></div>
+        }
+    </section>
+</div>
+<div class="notice">Your personal and health profile is stored in the database when the real Patient feature is enabled. Appointment data may still be supplied by the development Fake until the Booking feature is integrated.</div>

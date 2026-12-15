@@ -1,0 +1,36 @@
+@* Owner: Natalie. Picker panel inside a GET or POST form. Model = UiPickerModel.
+   Shows a field-like button; the panel has a title, Reset, Close, and the current choice marked with a tick.
+   The radios submit under Model.Name, so no extra script is needed to read the value. *@
+@model UiPickerModel
+@{
+    var current = Model.Options.FirstOrDefault(o => o.Value == (Model.Selected ?? "")) ?? Model.Options.FirstOrDefault();
+}
+<div class="ui-picker-field">
+    <span class="ui-label" id="@(Model.Id)-label">@Model.Label</span>
+    <button type="button" class="ui-picker-trigger" data-ui-picker-open="@Model.Id" aria-haspopup="dialog" aria-labelledby="@(Model.Id)-label @(Model.Id)-value">
+        <span class="ui-picker-trigger__value" id="@(Model.Id)-value" data-ui-picker-value>@current?.Text</span>
+    </button>
+    <dialog id="@Model.Id" class="ui-modal ui-picker" aria-labelledby="@(Model.Id)-title">
+        <div class="ui-dialog__panel">
+            <div class="ui-dialog__head">
+                <h2 id="@(Model.Id)-title">@Model.Title</h2>
+                <div class="ui-dialog__tools">
+                    <button type="button" class="ui-link" data-ui-picker-reset>@Model.ResetText</button>
+                    <button type="button" class="ui-iconbtn" data-ui-dialog-close aria-label="Close">&times;</button>
+                </div>
+            </div>
+            <ul class="ui-picker__list">
+                @foreach (var option in Model.Options)
+                {
+                    <li>
+                        <label class="ui-picker__opt">
+                            <input type="radio" name="@Model.Name" value="@option.Value" data-text="@option.Text" checked="@(option.Value == (current?.Value ?? ""))" />
+                            <span class="ui-picker__text">@option.Text</span>
+                            <span class="ui-picker__tick" aria-hidden="true">&#10003;</span>
+                        </label>
+                    </li>
+                }
+            </ul>
+        </div>
+    </dialog>
+</div>

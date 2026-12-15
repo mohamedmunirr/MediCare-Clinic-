@@ -1,0 +1,119 @@
+@* Owner: Natalie. Development-only reference page at /dev/ui-kit (the controller returns 404 outside Development). *@
+@{
+    ViewData["Title"] = "UI kit";
+    int.TryParse(Context.Request.Query["page"], out var demoPage);
+    if (demoPage < 1) { demoPage = 1; }
+    var specialties = new List<UiPickerOption>
+    {
+        new("", "All specialties"), new("1", "Cardiology"), new("2", "Dermatology"), new("3", "Pediatrics"), new("4", "Neurology")
+    };
+}
+<h1>UI kit</h1>
+<p class="ui-lede">Every shared component, with the partial or class that renders it. Names are a stable API: see docs/UI-KIT.md. This page is only available in Development.</p>
+
+<section class="ui-card mb-4" aria-labelledby="kit-buttons">
+    <h2 id="kit-buttons">Buttons and status</h2>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button" class="btn dark">Dark</button>
+        <button type="button" class="btn blue">Primary</button>
+        <button type="button" class="btn out">Outline</button>
+        <button type="button" class="btn soft">Soft</button>
+        <button type="button" class="btn danger">Danger</button>
+        <button type="button" class="btn blue sm">Small</button>
+        <button type="button" class="btn blue" disabled>Disabled</button>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        @foreach (var status in new[] { "Confirmed", "Pending", "Cancelled", "Completed", "Rejected", "Approved", "Suspended" })
+        {
+            @await Html.PartialAsync("_UiStatus", status)
+        }
+    </div>
+</section>
+
+<section class="mb-4" aria-labelledby="kit-kpi">
+    <h2 id="kit-kpi" class="ui-sr">KPI cards</h2>
+    <div class="row g-3">
+        <div class="col-6 col-lg-3">@await Html.PartialAsync("_UiKpi", new UiKpiModel("Appointments today", "18", "blue", "6 still pending"))</div>
+        <div class="col-6 col-lg-3">@await Html.PartialAsync("_UiKpi", new UiKpiModel("New patients", "42", "sky"))</div>
+        <div class="col-6 col-lg-3">@await Html.PartialAsync("_UiKpi", new UiKpiModel("Revenue", "12,400 EGP", "caramel"))</div>
+        <div class="col-6 col-lg-3">@await Html.PartialAsync("_UiKpi", new UiKpiModel("Cancellations", "3"))</div>
+    </div>
+</section>
+
+<section class="ui-card mb-4" aria-labelledby="kit-table">
+    <h2 id="kit-table">Table with toolbar and pager</h2>
+    <form method="get" class="ui-toolbar" role="search">
+        <div class="ui-toolbar__group">
+            <div><label class="ui-label" for="kit-q">Search</label><input id="kit-q" class="ui-input" name="q" placeholder="Patient or doctor" /></div>
+            <button class="btn soft" type="submit">Search</button>
+        </div>
+    </form>
+    <div class="tw" role="region" aria-label="Sample appointments" tabindex="0">
+        <table class="tbl">
+            <thead><tr><th>Reference</th><th>Patient</th><th>Doctor</th><th>When</th><th>Status</th><th class="ra">Action</th></tr></thead>
+            <tbody>
+                <tr><td>MC-10021</td><td>Ahmed Mansour</td><td>Dr. Salma Hassan</td><td>Tue 2 Dec, 09:00</td><td>@await Html.PartialAsync("_UiStatus", "Confirmed")</td><td class="ra"><button type="button" class="btn out sm">Open</button></td></tr>
+                <tr><td>MC-10022</td><td>Mona Adel</td><td>Dr. Omar Fathy</td><td>Tue 2 Dec, 09:30</td><td>@await Html.PartialAsync("_UiStatus", "Pending")</td><td class="ra"><button type="button" class="btn out sm">Open</button></td></tr>
+                <tr><td>MC-10023</td><td>Karim Nabil</td><td>Dr. Salma Hassan</td><td>Wed 3 Dec, 11:00</td><td>@await Html.PartialAsync("_UiStatus", "Cancelled")</td><td class="ra"><button type="button" class="btn out sm">Open</button></td></tr>
+            </tbody>
+        </table>
+    </div>
+    @await Html.PartialAsync("_Pager", new PagerModel(demoPage, 10, 57))
+</section>
+
+<div class="row g-4 mb-4">
+    <section class="col-12 col-lg-6">
+        <div class="ui-card h-100" aria-labelledby="kit-picker">
+            <h2 id="kit-picker">Picker panel and switch</h2>
+            <form method="get" class="d-grid gap-3">
+                @await Html.PartialAsync("_UiPicker", new UiPickerModel("kit-spec", "Choose a specialty", "SpecializationId", "Specialty", specialties, Context.Request.Query["SpecializationId"].ToString()))
+                @await Html.PartialAsync("_UiSwitch", new UiSwitchModel("Reminders", "Appointment reminders", true))
+                <div><button class="btn blue" type="submit">Apply</button></div>
+            </form>
+        </div>
+    </section>
+    <section class="col-12 col-lg-6">
+        <div class="ui-card h-100" aria-labelledby="kit-feedback">
+            <h2 id="kit-feedback">Toast and modal</h2>
+            <div class="d-flex flex-wrap gap-2">
+                <button type="button" class="btn soft" data-demo-toast="ok">Show confirmation</button>
+                <button type="button" class="btn soft" data-demo-toast="err">Show error</button>
+                <button type="button" class="btn danger" data-ui-confirm="The patient will be told the appointment was cancelled." data-ui-confirm-title="Cancel this appointment?" data-ui-confirm-ok="Cancel appointment" data-ui-confirm-tone="danger" data-demo-confirmed>Cancel appointment</button>
+            </div>
+        </div>
+    </section>
+</div>
+
+<section class="mb-4" aria-labelledby="kit-states">
+    <h2 id="kit-states" class="ui-sr">Empty, loading and error states</h2>
+    <div class="row g-3">
+        <div class="col-12 col-lg-4">@await Html.PartialAsync("_UiState", UiStateModel.Empty("No appointments yet", "When you book a visit it will show up here.", "Find a doctor", "/"))</div>
+        <div class="col-12 col-lg-4">@await Html.PartialAsync("_UiState", UiStateModel.Loading("Loading your records"))</div>
+        <div class="col-12 col-lg-4">@await Html.PartialAsync("_UiState", UiStateModel.Error("We could not load your records", "Check your connection and try again.", "Try again", "/dev/ui-kit"))</div>
+    </div>
+</section>
+
+<section class="ui-card" aria-labelledby="kit-grid">
+    <h2 id="kit-grid">Grid check at 375, 768 and 1280</h2>
+    <p class="muted">The page never scrolls sideways. Wide content, like the table above, scrolls inside its own box.</p>
+    <div class="row g-3">
+        @for (var i = 1; i <= 4; i++)
+        {
+            <div class="col-12 col-sm-6 col-lg-3"><div class="ui-card ui-card--flat">Column @i</div></div>
+        }
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        document.querySelectorAll('[data-demo-toast]').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var tone = b.getAttribute('data-demo-toast');
+                window.MediCareUi.toast(tone === 'err' ? 'That did not save. Try again.' : 'Saved. The patient was notified.', { tone: tone });
+            });
+        });
+        document.querySelectorAll('[data-demo-confirmed]').forEach(function (b) {
+            b.addEventListener('click', function () { if (b.__uiConfirmed) window.MediCareUi.toast('Appointment cancelled.'); });
+        });
+    </script>
+}

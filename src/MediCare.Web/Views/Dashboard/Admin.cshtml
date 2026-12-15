@@ -1,0 +1,74 @@
+@model AdminDashboardViewModel
+@{
+    ViewData["Title"] = "Admin Dashboard";
+}
+<div class="dashboard-header">
+    <div><span class="page-eyebrow">ADMIN CONTROL CENTER</span><h1>Admin Dashboard</h1><p class="muted">Review doctor registrations and explore the temporary MediCare data.</p></div>
+    <span class="pill">Development · Fake data</span>
+</div>
+@if (TempData["DashboardMessage"] is string message)
+{
+    <div class="notice notice-success">@message</div>
+}
+<div class="stat-grid stat-grid-five">
+    <div class="stat-card"><span>Appointments</span><strong>@Model.Summary.Appointments</strong><small>All demo bookings</small></div>
+    <div class="stat-card"><span>Approved doctors</span><strong>@Model.Summary.ActiveDoctors</strong><small>Visible in search</small></div>
+    <div class="stat-card"><span>Patients</span><strong>@Model.Summary.Patients</strong><small>Fake patient profiles</small></div>
+    <div class="stat-card"><span>Pending doctors</span><strong>@Model.Summary.PendingDoctors</strong><small>Need your review</small></div>
+    <div class="stat-card"><span>Revenue</span><strong>@Model.Summary.Revenue.ToString("0")</strong><small>EGP · Demo total</small></div>
+</div>
+<section class="card dashboard-section">
+    <div class="section-heading"><div><span class="page-eyebrow">REVIEW QUEUE</span><h2>Pending doctor registrations</h2></div><span class="pill status-pending">@Model.PendingDoctors.Count pending</span></div>
+    @if (Model.PendingDoctors.Count == 0)
+    {
+        <p class="muted">There are no pending registrations. New doctor sign-ups will appear here.</p>
+    }
+    else
+    {
+        <div class="table-wrap"><table><thead><tr><th>Doctor</th><th>Contact</th><th>Specialization</th><th>City</th><th>Fee</th><th>License</th><th>Action</th></tr></thead><tbody>
+        @foreach (var row in Model.PendingDoctors)
+        {
+            <tr>
+                <td><strong>@row.Profile.FullName</strong><small>Doctor #@row.Profile.Id</small></td>
+                <td>@(row.Email ?? "—")<small>@(row.Phone ?? "—")</small></td>
+                <td>@row.Profile.Specialty</td>
+                <td>@row.Profile.City</td>
+                <td>@row.Profile.Fee.ToString("0") EGP</td>
+                <td>@(row.LicenseNumber ?? "—")</td>
+                <td><div class="actions-inline">
+                    <form asp-action="ApproveDoctor" method="post"><input type="hidden" name="id" value="@row.Profile.Id" /><button class="btn btn-small" type="submit">Approve</button></form>
+                    <form asp-action="RejectDoctor" method="post"><input type="hidden" name="id" value="@row.Profile.Id" /><button class="btn btn-small btn-danger" type="submit">Reject</button></form>
+                </div></td>
+            </tr>
+        }
+        </tbody></table></div>
+    }
+</section>
+<div class="dashboard-grid dashboard-section">
+    <section class="card">
+        <div class="section-heading"><div><span class="page-eyebrow">DOCTOR DIRECTORY</span><h2>Approved / other doctors</h2></div></div>
+        @if (Model.OtherDoctors.Count == 0)
+        {
+            <p class="muted">No other doctor profiles.</p>
+        }
+        else
+        {
+            <div class="table-wrap"><table><thead><tr><th>Name</th><th>Specialty</th><th>City</th><th>Status</th></tr></thead><tbody>
+            @foreach (var row in Model.OtherDoctors)
+            {
+                <tr><td>@row.Profile.FullName</td><td>@row.Profile.Specialty</td><td>@row.Profile.City</td><td><span class="status-chip">@row.Profile.Status</span></td></tr>
+            }
+            </tbody></table></div>
+        }
+    </section>
+    <section class="card">
+        <div class="section-heading"><div><span class="page-eyebrow">PATIENT DIRECTORY</span><h2>Patients</h2></div><span class="pill">@Model.Patients.Count listed</span></div>
+        <div class="table-wrap"><table><thead><tr><th>Patient</th><th>Email</th><th>Status</th></tr></thead><tbody>
+        @foreach (var patient in Model.Patients)
+        {
+            <tr><td>@patient.FullName</td><td>@patient.Email</td><td><span class="status-chip">@(patient.IsActive ? "Active" : "Suspended")</span></td></tr>
+        }
+        </tbody></table></div>
+    </section>
+</div>
+<div class="notice">Admin actions update only the in-memory Fake store. Doctor approval allows that doctor to sign in and view their submitted registration details.</div>

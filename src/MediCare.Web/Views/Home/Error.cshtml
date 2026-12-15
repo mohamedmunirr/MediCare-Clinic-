@@ -1,0 +1,15 @@
+@model ErrorViewModel?
+@{
+    var title = Model?.Title ?? "Something went wrong";
+    ViewData["Title"] = title;
+}
+<div class="card empty">
+    <div class="eyebrow">@(Model?.StatusCode is int code && code > 0 ? $"Error {code}" : "Error")</div>
+    <h1>@title</h1>
+    <p class="muted">@(Model?.Message ?? "Please try again. If it keeps happening, tell the team.")</p>
+    @if (!string.IsNullOrEmpty(Model?.TraceId))
+    {
+        <p class="muted">Reference: <code>@Model.TraceId</code></p>
+    }
+    <a class="btn dark" href="/">Back to home</a>
+</div>

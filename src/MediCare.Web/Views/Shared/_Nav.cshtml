@@ -1,0 +1,36 @@
+@{
+    var path = Context.Request.Path.Value ?? "/";
+    string Cls(string p) => p == "/"
+        ? (path == "/" ? "tab on" : "tab")
+        : (path.StartsWith(p, StringComparison.OrdinalIgnoreCase) ? "tab on" : "tab");
+}
+<nav class="tabs" aria-label="Main">
+    <a class="@(Cls("/"))" href="/">Home</a>
+    @if (User.IsInRole("Patient"))
+    {
+        <a class="@(Cls("/Dashboard/Patient"))" asp-controller="Dashboard" asp-action="Patient">Patient dashboard</a>
+        <a class="@(Cls("/Appointments"))" href="/Appointments">Appointments</a>
+        <a class="@(Cls("/MyCare"))" asp-controller="MyCare" asp-action="Index">My care</a>
+        <a class="@(Cls("/Prescriptions"))" asp-controller="Prescriptions" asp-action="Index">Prescriptions</a>
+        <a class="@(Cls("/PatientProfile"))" asp-controller="PatientProfile" asp-action="Index">My Profile</a>
+    }
+    else if (User.IsInRole("Doctor"))
+    {
+        <a class="@(Cls("/Dashboard/Doctor"))" asp-controller="Dashboard" asp-action="Doctor">Doctor dashboard</a>
+        <a class="@(Cls("/Schedule"))" asp-controller="Schedule" asp-action="Index">Schedule</a>
+        <a class="@(Cls("/MyPatients"))" asp-controller="MyPatients" asp-action="Index">Patients</a>
+    }
+    else if (User.IsInRole("Admin"))
+    {
+        <a class="@(Cls("/Admin/Overview"))" href="/Admin/Overview">Overview</a>
+        <a class="@(Cls("/Admin/Doctors"))" href="/Admin/Doctors">Doctors</a>
+        <a class="@(Cls("/Admin/Patients"))" href="/Admin/Patients">Patients</a>
+        <a class="@(Cls("/Admin/Appointments"))" href="/Admin/Appointments">Appointments</a>
+        <a class="@(Cls("/Admin/Settings"))" href="/Admin/Settings">Settings</a>
+    }
+    else
+    {
+        <a class="@(Cls("/Account/Login"))" asp-controller="Account" asp-action="Login">Sign in</a>
+        <a class="@(Cls("/Account/SignUp"))" asp-controller="Account" asp-action="SignUp">Sign up</a>
+    }
+</nav>

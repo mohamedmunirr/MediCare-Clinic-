@@ -1,0 +1,12 @@
+@* Owner: Ashraf. Admin sub-tabs from the prototype. Model = the active tab key. *@
+@model string
+@{
+    var tabs = new[] { ("stats", "Analytics", "/Admin/Overview"), ("docs", "Doctors", "/Admin/Doctors"), ("pats", "Patients", "/Admin/Patients"),
+                       ("all", "Appointments", "/Admin/Appointments"), ("set", "Settings", "/Admin/Settings") };
+}
+<nav class="sub" aria-label="Admin sections">
+    @foreach (var (key, label, href) in tabs)
+    {
+        <a class="@(key == Model ? "on" : "")" href="@href" aria-current="@(key == Model ? "page" : null)">@label</a>
+    }
+</nav>

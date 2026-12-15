@@ -1,0 +1,191 @@
+@using System.Globalization
+@using MediCare.Web.Controllers
+@using MediCare.Web.Infrastructure
+@model DoctorProfilePageViewModel
+@inject IClinicClock Clock
+@{
+    ViewData["Title"] = Model.Doctor?.Name ?? "Doctor profile";
+    var retryUrl = Context.Request.Path + Context.Request.QueryString;
+    var bookUrl = Model.Doctor is null ? "/" : $"/Book/{Model.Doctor.Id}";
+}
+
+<div class="profile-top">
+    <a class="ui-crumb" asp-controller="Home" asp-action="Index">&larr; Back to find a doctor</a>
+</div>
+
+@if (Model.ErrorTitle is not null || Model.Doctor is null)
+{
+    @await Html.PartialAsync("_UiState", UiStateModel.Error(
+                Model.ErrorTitle ?? "Doctor not found",
+                Model.ErrorMessage ?? "This doctor profile is unavailable.",
+                "Find a doctor",
+                "/"))
+}
+else
+{
+    var d = Model.Doctor;
+    <div class="row g-4">
+        <div class="col-12 col-lg-8 d-grid gap-4 align-content-start">
+            <section class="ui-card" aria-labelledby="doc-heading">
+                <div class="profile-hero">
+                    <span class="doc-arch" aria-hidden="true" style="overflow: hidden;">
+                        @if (!string.IsNullOrWhiteSpace(d.ImageUrl))
+                        {
+                            <img src="@d.ImageUrl" alt="@d.Name" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+                        }
+                        else
+                        {
+                            <span>@d.Name.Initials()</span>
+                        }
+                    </span>
+                    <div class="profile-hero__meta">
+                        <span class="ui-status ui-status--approved">Approved specialist</span>
+                        <h1 id="doc-heading" class="profile-hero__title">@d.Name</h1>
+                        <p class="muted mb-0">@d.Specialty · @d.City</p>
+                    </div>
+                </div>
+
+                <p class="profile-bio">
+                    @(string.IsNullOrWhiteSpace(d.Bio)
+                        ? "This specialist has not added a biography yet."
+                        : d.Bio)
+                </p>
+
+                <dl class="profile-facts-grid">
+                    <div class="ui-card ui-card--flat profile-fact">
+                        <dt>Specialty</dt>
+                        <dd>@d.Specialty</dd>
+                    </div>
+                    <div class="ui-card ui-card--flat profile-fact">
+                        <dt>Consultation fee</dt>
+                        <dd>@d.Fee.ToString("0.##") EGP</dd>
+                    </div>
+                    <div class="ui-card ui-card--flat profile-fact">
+                        <dt>Location</dt>
+                        <dd>@d.City</dd>
+                    </div>
+                    <div class="ui-card ui-card--flat profile-fact">
+                        <dt>Hospital / Clinic</dt>
+                        <dd>@(string.IsNullOrWhiteSpace(d.Hospital) ? "Not provided" : d.Hospital)</dd>
+                    </div>
+                    <div class="ui-card ui-card--flat profile-fact">
+                        <dt>Visit duration</dt>
+                        <dd>@d.SlotMinutes minutes</dd>
+                    </div>
+                    <div class="ui-card ui-card--flat profile-fact">
+                        <dt>Experience</dt>
+                        <dd>@(d.YearsExperience is int yrs ? $"{yrs} {(yrs == 1 ? "year" : "years")}" : "Not provided")</dd>
+                    </div>
+                </dl>
+
+                <div class="profile-cta">
+                    @if (User.IsInRole(Roles.Doctor) || User.IsInRole(Roles.Admin))
+                    {
+                        <p class="muted mb-0">Sign in with a patient account to book an appointment with @d.Name.</p>
+                    }
+                    else
+                    {
+                        <a class="btn blue" href="@bookUrl">Book appointment</a>
+                    }
+                </div>
+            </section>
+
+            <section class="ui-card" aria-labelledby="slots-heading">
+                <div class="profile-section-head">
+                    <div>
+                        <h2 id="slots-heading" class="mb-1">Available dates</h2>
+                        <p class="muted mb-0">Next @DoctorProfilesController.LookaheadDays days in Cairo clinic time. Select a time to book.</p>
+                    </div>
+                </div>
+
+                @if (Model.AvailabilityError is not null)
+                {
+                    @await Html.PartialAsync("_UiState", UiStateModel.Error(
+                             "We could not load available dates",
+                             Model.AvailabilityError,
+                             "Try again",
+                             retryUrl))
+                }
+                else if (Model.AvailableDates.Count == 0)
+                {
+                    @await Html.PartialAsync("_UiState", UiStateModel.Empty(
+                             "No open dates in the next 7 days",
+                             "All upcoming slots are booked or the doctor is away. Try another specialist.",
+                             "Find another doctor",
+                             "/"))
+                }
+                else
+                {
+                    <div class="slot-days">
+                        @foreach (var day in Model.AvailableDates)
+                        {
+                            <div class="ui-card ui-card--flat slot-day">
+                                <div class="slot-day__head">
+                                    <strong>@day.Date.ToString("ddd, d MMM yyyy", CultureInfo.InvariantCulture)</strong>
+                                    <span class="muted">@day.OpenSlotsUtc.Count @(day.OpenSlotsUtc.Count == 1 ? "open slot" : "open slots")</span>
+                                </div>
+                                <div class="slot-chips">
+                                    @foreach (var slotUtc in day.OpenSlotsUtc)
+                                    {
+                                        var local = Clock.ToClinicTime(slotUtc);
+                                        var slotUrl = $"{bookUrl}?startUtc={Uri.EscapeDataString(slotUtc.ToString("O", CultureInfo.InvariantCulture))}";
+                                        if (User.IsInRole(Roles.Doctor) || User.IsInRole(Roles.Admin))
+                                        {
+                                            <span class="slot-chip slot-chip--static">@local.ToString("HH:mm", CultureInfo.InvariantCulture)</span>
+                                        }
+                                        else
+                                        {
+                                            <a class="btn out sm slot-chip" href="@slotUrl">@local.ToString("HH:mm", CultureInfo.InvariantCulture)</a>
+                                        }
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+
+        <aside class="col-12 col-lg-4">
+            <section class="ui-card" aria-labelledby="hours-heading">
+                <h2 id="hours-heading">Weekly working hours</h2>
+                <p class="muted">Regular clinic schedule (Cairo time).</p>
+
+                @if (d.Weekly.Count == 0)
+                {
+                    @await Html.PartialAsync("_UiState", UiStateModel.Empty(
+                             "No working hours set",
+                             "Weekly hours have not been published for this doctor yet."))
+                }
+                else
+                {
+                    <dl class="hours-list">
+                        @foreach (var day in d.Weekly)
+                        {
+                            <div class="hours-list__row">
+                                <dt>@day.Day</dt>
+                                <dd>
+                                    @if (day.IsOff)
+                                    {
+                                        <span class="muted">Closed</span>
+                                    }
+                                    else
+                                    {
+                                        <span>@day.From.ToString(@"hh\:mm") – @day.To.ToString(@"hh\:mm")</span>
+                                    }
+                                </dd>
+                            </div>
+                        }
+                    </dl>
+                }
+
+                @if (!User.IsInRole(Roles.Doctor) && !User.IsInRole(Roles.Admin))
+                {
+                    <div class="mt-3">
+                        <a class="btn blue w-100" href="@bookUrl">Book with @d.Name</a>
+                    </div>
+                }
+            </section>
+        </aside>
+    </div>
+}

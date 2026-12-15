@@ -1,0 +1,15 @@
+flowchart TD
+    A[Open Sign Up] --> B{Account type?}
+    B -->|Patient| C[Validate patient fields]
+    C --> D[Identity creates user]
+    D --> E[Assign Patient role]
+    E --> F[Save PatientProfile + preferences]
+    F --> G[Sign in]
+    B -->|Doctor| H[Validate doctor fields]
+    H --> I[Identity creates user]
+    I --> J[Assign Doctor role]
+    J --> K[IDoctorProfileService creates Pending profile]
+    K --> L[Wait for Admin approval]
+    L --> M{Approved?}
+    M -->|No| N[Reject sign in]
+    M -->|Yes| O[Sign in to Doctor Dashboard]

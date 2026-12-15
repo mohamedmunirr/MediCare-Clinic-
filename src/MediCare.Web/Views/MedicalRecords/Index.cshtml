@@ -1,0 +1,91 @@
+@using MediCare.Web.Infrastructure
+@model MediCare.Web.ViewModels.MedicalRecordsViewModel
+
+@{
+    ViewData["Title"] = "Medical Records";
+    var records = (Model.Records ?? Array.Empty<MediCare.Services.Contracts.Dtos.MedicalRecordDto>())
+        .OrderByDescending(r => r.CreatedAtUtc)
+        .ToList();
+}
+
+<div class="dp-head">
+    <div>
+        <div class="eyebrow">Doctor space</div>
+        <h1>Medical records.</h1>
+        <p class="dp-head__sub">Medical history for @Model.PatientName</p>
+    </div>
+    <div class="dp-actions">
+        <a asp-controller="MyPatients" asp-action="Index" class="btn soft">← Back to My Patients</a>
+    </div>
+</div>
+
+<div class="dp-grid" style="--dp-cols:1fr 2fr">
+    <div class="card dp-card">
+        <h2>Patient information</h2>
+        <div class="dp-person" style="margin-top:14px">
+            <span class="dp-arch" aria-hidden="true"><b>@Model.PatientName.Initials()</b></span>
+            <div>
+                <b style="color:var(--ink);font-size:18px">@Model.PatientName</b><br />
+                <small class="muted">Patient ID @Model.PatientId</small>
+            </div>
+        </div>
+        <div class="dp-vit">
+            <div><small>Records</small><b>@records.Count</b></div>
+        </div>
+    </div>
+
+    <div class="dp-stack">
+        @if (records.Count == 0)
+        {
+            <div class="card dp-card">
+                <h2>Medical history</h2>
+                <p class="dp-empty">No medical records found for this patient.</p>
+            </div>
+        }
+
+        @foreach (var record in records)
+        {
+            <article class="card dp-card">
+                <div class="dp-person">
+                    <h2 style="margin:0">Record #@record.Id</h2>
+                    <span class="muted" style="margin-left:auto">@record.CreatedAtUtc.ToString("dd MMM yyyy")</span>
+                </div>
+
+                <div class="list" style="margin-top:14px">
+                    <div class="it"><div><b>Symptoms</b><small>@(string.IsNullOrWhiteSpace(record.Symptoms) ? "Not provided" : record.Symptoms)</small></div></div>
+                    <div class="it"><div><b>Diagnosis</b><small>@record.Diagnosis</small></div></div>
+                    <div class="it"><div><b>Treatment notes</b><small>@(string.IsNullOrWhiteSpace(record.TreatmentNotes) ? "Not provided" : record.TreatmentNotes)</small></div></div>
+                </div>
+
+                <h3 style="font-size:20px;margin:20px 0 4px">Medical documents</h3>
+                @if (record.Documents == null || !record.Documents.Any())
+                {
+                    <p class="dp-empty">No documents uploaded.</p>
+                }
+                else
+                {
+                    <div class="list">
+                        @foreach (var document in record.Documents)
+                        {
+                            <div class="it">
+                                <div><b>@document.FileName</b><small>@(document.SizeBytes / 1024) KB</small></div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <form asp-controller="MedicalDocuments" asp-action="Upload" method="post" enctype="multipart/form-data" style="margin-top:16px">
+                    <input type="hidden" name="recordId" value="@record.Id" />
+                    <label class="lbl" for="file-@record.Id">Upload medical document</label>
+                    <input class="inp" id="file-@record.Id" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required />
+                    <div class="dp-actions">
+                        <button type="submit" class="btn blue sm">Upload document</button>
+                        <a asp-controller="DoctorPrescriptions" asp-action="Create"
+                           asp-route-medicalRecordId="@record.Id" asp-route-patientId="@Model.PatientId"
+                           class="btn dark sm">Create prescription</a>
+                    </div>
+                </form>
+            </article>
+        }
+    </div>
+</div>
