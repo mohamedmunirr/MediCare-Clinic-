@@ -18,6 +18,14 @@ public record DemoDoctor(int Id, string FullName, int SpecializationId, string C
     public int YearsExperience => 8 + Id;
     public string LicenseNumber => "LIC-" + (55000 + Id);
     public string Phone => "+20 111 000 00" + Id.ToString("00");
+
+    // Default images copied from App_Data/uploads/doctors into wwwroot/images/defaults/doctors/.
+    public string? ImagePath => Id switch
+    {
+        1 => "/images/defaults/doctors/doctor-1.png",
+        >= 2 and <= 6 => $"/images/defaults/doctors/doctor-{Id}.jpg",
+        _ => null
+    };
 }
 
 public record DemoPatient(int Id, string FullName, string BloodType, string? Allergies, bool IsActive)
@@ -55,6 +63,10 @@ public static class DemoData
     public const string AdminUserId = "dev-admin";
     public const string AdminName = "Clinic Admin";
     public const string AdminEmail = "admin@medicare.local";
+
+    // Default images copied from App_Data/uploads/home into wwwroot/images/defaults/home/.
+    public const string DefaultHeroImagePath = "/images/defaults/home/hero.jpg";
+    public const string DefaultSecondaryImagePath = "/images/defaults/home/secondary.jpg";
 
     // Sunday to Thursday 09:00-17:00, Friday and Saturday off. Same week for every doctor.
     // Fake simplification kept on purpose: these hours are treated as UTC, like FakeAvailabilityService does.

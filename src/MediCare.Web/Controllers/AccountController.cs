@@ -141,7 +141,7 @@ public class AccountController : Controller
                 return RedirectToAction(nameof(Login));
             }
         }
-        return RedirectToAction("Index", "MyCare");
+        return RedirectToAction("Index", "Home");
     }
 
     [HttpPost]

@@ -45,7 +45,7 @@ public class DashboardController : Controller
     public IActionResult Index()
     {
         if (User.IsInRole(Roles.Patient))
-            return RedirectToAction("Index", "MyCare");
+            return RedirectToAction("Index", "Home");
 
         if (User.IsInRole(Roles.Doctor))
             return RedirectToAction(nameof(Doctor));
@@ -55,6 +55,9 @@ public class DashboardController : Controller
 
         return RedirectToAction("Login", "Account");
     }
+
+    [Authorize(Roles = Roles.Patient)]
+    public IActionResult Patient() => RedirectToAction("Index", "Home");
 
     [Authorize(Roles = Roles.Doctor)]
     public async Task<IActionResult> Doctor(CancellationToken ct)

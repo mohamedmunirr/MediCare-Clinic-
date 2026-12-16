@@ -18,7 +18,16 @@
 
     <!-- Column 1: Doctor Card -->
     <aside class="card dcard">
-        <div class="pt"><b>@initials</b></div>
+        <div class="pt" style="position:relative;overflow:hidden">
+            @if (!string.IsNullOrWhiteSpace(d.ImageUrl))
+            {
+                <img src="@d.ImageUrl" alt="@d.Name" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" />
+            }
+            else
+            {
+                <b>@initials</b>
+            }
+        </div>
         <h3>@d.Name</h3>
         <small class="muted">@d.Specialty</small>
         <div class="pillrow">
@@ -94,7 +103,7 @@
         <div class="tk-actions">
             @if (Model.RescheduleId is int rid)
             {
-                <form id="booking-form" method="post" asp-controller="Appointments" asp-action="Reschedule">
+                <form id="booking-form" method="post" asp-controller="Appointments" asp-action="RescheduleConfirm">
                     <input type="hidden" name="AppointmentId" value="@rid" />
                     <input type="hidden" name="Start" id="dlg-start" value="@Model.PrefillStartUtc" />
                     <button class="btn dark bk-submit" id="confirm-btn" type="submit" disabled>Confirm new time</button>

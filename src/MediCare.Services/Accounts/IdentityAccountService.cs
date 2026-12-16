@@ -212,7 +212,7 @@ public sealed class IdentityAccountService : IAccountService
         await _signIn.SignInAsync(user, isPersistent: request.RememberMe);
         var path = role switch
         {
-            Roles.Patient => "/MyCare",
+            Roles.Patient => "/",
             Roles.Doctor => "/Dashboard/Doctor",
             Roles.Admin => "/Dashboard/Admin",
             _ => "/"

@@ -66,7 +66,7 @@ public class AppointmentsController : Controller
 
     [HttpPost("Appointments/Reschedule")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Reschedule(RescheduleInput input, CancellationToken ct)
+    public async Task<IActionResult> RescheduleConfirm(RescheduleInput input, CancellationToken ct)
     {
         var patientId = User.GetPatientId();
         if (patientId is null) return Forbid();

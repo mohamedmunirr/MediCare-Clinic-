@@ -104,7 +104,7 @@ public class SmokeTests : IClassFixture<MediCareWebFactory>
         var location = root.Headers.Location;
         Assert.NotNull(location);
         var redirectPath = location!.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString;
-        Assert.Equal("/MyCare", redirectPath);
+        Assert.Equal("/", redirectPath);
     }
 
     [Fact]

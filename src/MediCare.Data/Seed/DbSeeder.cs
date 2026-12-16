@@ -47,7 +47,11 @@ public static class DbSeeder
 
         if (!await db.ClinicSettings.AnyAsync(ct))
         {
-            db.ClinicSettings.Add(new ClinicSettings());
+            db.ClinicSettings.Add(new ClinicSettings
+            {
+                HeroImagePath = DemoData.DefaultHeroImagePath,
+                SecondaryImagePath = DemoData.DefaultSecondaryImagePath
+            });
             await db.SaveChangesAsync(ct);
         }
     }
@@ -80,39 +84,72 @@ public static class DbSeeder
         // 2. Doctor profiles (ids 1..N, same as DemoData), their specialization and their working week.
         await InsertWithIdsAsync(db, "DoctorProfiles", data.Doctors.Select(d => new DoctorProfile
         {
-            Id = d.Id, UserId = d.UserId, City = d.City, Hospital = d.Hospital, Bio = d.Bio, ConsultationFee = d.Fee,
-            SlotMinutes = d.SlotMinutes, YearsExperience = d.YearsExperience, LicenseNumber = d.LicenseNumber,
-            Status = d.Status, CreatedAtUtc = utcNow
+            Id = d.Id,
+            UserId = d.UserId,
+            City = d.City,
+            Hospital = d.Hospital,
+            Bio = d.Bio,
+            ConsultationFee = d.Fee,
+            SlotMinutes = d.SlotMinutes,
+            YearsExperience = d.YearsExperience,
+            LicenseNumber = d.LicenseNumber,
+            ProfileImagePath = d.ImagePath,
+            Status = d.Status,
+            CreatedAtUtc = utcNow
         }), ct);
         db.DoctorSpecializations.AddRange(data.Doctors.Select(d =>
             new DoctorSpecialization { DoctorId = d.Id, SpecializationId = d.SpecializationId, IsPrimary = true }));
         await db.SaveChangesAsync(ct);
         db.WorkingHourEntries.AddRange(data.Doctors.SelectMany(d => DemoData.Week.Select(w => new WorkingHours
         {
-            DoctorId = d.Id, Day = w.Day, StartTime = w.From, EndTime = w.To, IsOff = w.IsOff
+            DoctorId = d.Id,
+            Day = w.Day,
+            StartTime = w.From,
+            EndTime = w.To,
+            IsOff = w.IsOff
         })));
         await db.SaveChangesAsync(ct);
 
         // 3. Patient profiles.
         await InsertWithIdsAsync(db, "PatientProfiles", data.Patients.Select(p => new PatientProfile
         {
-            Id = p.Id, UserId = p.UserId, DateOfBirth = p.DateOfBirth, Gender = p.Gender, BloodType = p.BloodType, Allergies = p.Allergies,
-            IsActive = p.IsActive, CreatedAtUtc = utcNow
+            Id = p.Id,
+            UserId = p.UserId,
+            DateOfBirth = p.DateOfBirth,
+            Gender = p.Gender,
+            BloodType = p.BloodType,
+            Allergies = p.Allergies,
+            IsActive = p.IsActive,
+            CreatedAtUtc = utcNow
         }), ct);
 
         // 4. Appointments.
         await InsertWithIdsAsync(db, "Appointments", data.Appointments.Select(a => new Appointment
         {
-            Id = a.Id, BookingReference = a.BookingReference, DoctorId = a.DoctorId, PatientId = a.PatientId,
-            StartUtc = a.StartUtc, EndUtc = a.EndUtc, Status = a.Status, Type = a.Type, Reason = a.Reason, Fee = a.Fee,
-            CancelReason = a.CancelReason, CreatedAtUtc = a.StartUtc < utcNow ? a.StartUtc.AddDays(-3) : utcNow
+            Id = a.Id,
+            BookingReference = a.BookingReference,
+            DoctorId = a.DoctorId,
+            PatientId = a.PatientId,
+            StartUtc = a.StartUtc,
+            EndUtc = a.EndUtc,
+            Status = a.Status,
+            Type = a.Type,
+            Reason = a.Reason,
+            Fee = a.Fee,
+            CancelReason = a.CancelReason,
+            CreatedAtUtc = a.StartUtc < utcNow ? a.StartUtc.AddDays(-3) : utcNow
         }), ct);
 
         // 5. Payments: Paid for Completed, Pending for Pending/Confirmed, none for Cancelled/Rejected.
         db.Payments.AddRange(data.Appointments.Select(DemoData.PaymentFor).OfType<DemoPayment>().Select(p => new Payment
         {
-            AppointmentId = p.AppointmentId, Amount = p.Amount, DueDateUtc = p.DueDateUtc, PaidAtUtc = p.PaidAtUtc,
-            Method = p.Method, Status = p.Status, Type = PaymentType.ConsultationFee
+            AppointmentId = p.AppointmentId,
+            Amount = p.Amount,
+            DueDateUtc = p.DueDateUtc,
+            PaidAtUtc = p.PaidAtUtc,
+            Method = p.Method,
+            Status = p.Status,
+            Type = PaymentType.ConsultationFee
         }));
         await db.SaveChangesAsync(ct);
 
