@@ -1,5 +1,6 @@
 @using MediCare.Web.Infrastructure
 @model DoctorDashboardViewModel
+@inject MediCare.Services.Contracts.Common.IClinicClock Clock
 @{
     ViewData["Title"] = "Doctor Dashboard";
 }
@@ -67,7 +68,7 @@
                 <tbody>
                     @foreach (var appointment in Model.Appointments)
                     {
-                        <tr><td>@appointment.PatientName</td><td>@appointment.StartUtc.ToLocalTime().ToString("dd MMM yyyy, HH:mm")</td><td>@(appointment.Reason ?? "Consultation")</td><td><span class="status-chip">@appointment.Status</span></td></tr>
+                        <tr><td>@appointment.PatientName</td><td>@Clock.ToClinicTime(appointment.StartUtc).ToString("dd MMM yyyy, HH:mm")</td><td>@(appointment.Reason ?? "Consultation")</td><td><span class="status-chip">@appointment.Status</span></td></tr>
                     }
                 </tbody>
             </table>

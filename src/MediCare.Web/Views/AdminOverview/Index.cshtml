@@ -1,12 +1,14 @@
 @model AdminOverviewViewModel
+@inject MediCare.Services.Contracts.Common.IClinicClock Clock
 @{
     ViewData["Title"] = "Clinic overview";
     var s = Model.Summary;
+    var clinicNow = Clock.ToClinicTime(Clock.UtcNow);
     string Money(decimal v) => v >= 1000 ? (v / 1000m).ToString("0.#") + "K" : v.ToString("0");
 }
 <div class="dhead">
     <div>
-        <div class="eyebrow">@DateTime.UtcNow.ToString("MMMM yyyy")</div>
+        <div class="eyebrow">@clinicNow.ToString("MMMM yyyy")</div>
         <h1>Clinic overview.</h1>
     </div>
     <div class="xa">
@@ -32,7 +34,7 @@
     <div class="kpi k3"><small>Revenue (EGP)</small><b title="@s.Revenue.ToString("N2") EGP">@Money(s.Revenue)</b></div>
 </div>
 
-<div id="overview" data-year="@Model.Year" data-current-month="@(Model.IsCurrentYear ? DateTime.UtcNow.Month : 0)">
+<div id="overview" data-year="@Model.Year" data-current-month="@(Model.IsCurrentYear ? clinicNow.Month : 0)">
     <div class="dgrid2" style="grid-template-columns:2fr 1fr">
         <section class="card">
             <h3>Monthly appointments · @Model.Year</h3>

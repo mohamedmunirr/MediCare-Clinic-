@@ -1,5 +1,6 @@
 @using MediCare.Data.Enums
 @model AdminAppointmentsViewModel
+@inject MediCare.Services.Contracts.Common.IClinicClock Clock
 @{
     ViewData["Title"] = "All appointments";
     var statuses = new AppointmentStatus?[] { null, AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.Completed, AppointmentStatus.Cancelled, AppointmentStatus.Rejected };
@@ -34,7 +35,7 @@
     </form>
     <div class="tw" style="margin-top:0">
         <table class="tbl">
-            <tr><th>Date &amp; time (UTC)</th><th>Ref</th><th>Patient</th><th>Doctor</th><th>Specialization</th><th class="num">Fee</th><th>Status</th><th></th></tr>
+            <tr><th>Date &amp; time</th><th>Ref</th><th>Patient</th><th>Doctor</th><th>Specialization</th><th class="num">Fee</th><th>Status</th><th></th></tr>
             @if (Model.Result.Items.Count == 0)
             {
                 <tr><td colspan="8" class="muted">No appointments match these filters.</td></tr>
@@ -42,7 +43,7 @@
             @foreach (var a in Model.Result.Items)
             {
                 <tr>
-                    <td><b>@a.StartUtc.ToString("MMM d, yyyy · HH:mm")</b></td>
+                    <td><b>@Clock.ToClinicTime(a.StartUtc).ToString("MMM d, yyyy · HH:mm")</b></td>
                     <td>@a.BookingReference</td>
                     <td>@a.PatientName</td>
                     <td>@a.DoctorName</td>

@@ -54,7 +54,7 @@ public class PrescriptionService : IPrescriptionService
 
         var prescription = new Prescription
         {
-            Number = $"RX-{Guid.NewGuid():N}".ToUpperInvariant(),
+            Number = $"RX-{Guid.NewGuid():N}"[..16].ToUpperInvariant(),
             MedicalRecordId = record.Id,
             IssuedAtUtc = DateTime.UtcNow,
             ValidDays = request.ValidDays,

@@ -16,15 +16,20 @@ public class AdminAppointmentsController : Controller
 {
     private const int PageSize = 15;
     private readonly IAdminAppointmentService _admin;
-    public AdminAppointmentsController(IAdminAppointmentService admin) => _admin = admin;
+    private readonly IClinicClock _clock;
+    public AdminAppointmentsController(IAdminAppointmentService admin, IClinicClock clock)
+    {
+        _admin = admin;
+        _clock = clock;
+    }
 
-    // from/to are calendar days (UTC, like the rest of the fake data); "to" includes the whole day.
+    // from/to are clinic calendar days; "to" includes the whole day.
     [HttpGet("")]
     public async Task<IActionResult> Index(AppointmentStatus? status, DateOnly? from, DateOnly? to, string? q, int page = 1, CancellationToken ct = default)
     {
         var filter = new AppointmentFilter(status,
-            from?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-            to?.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
+            from is DateOnly f ? _clock.ToUtc(f, TimeSpan.Zero) : null,
+            to is DateOnly t ? _clock.ToUtc(t.AddDays(1), TimeSpan.Zero) : null,
             q, page, PageSize);
         var result = await _admin.ListAsync(filter, ct);
         return View(new AdminAppointmentsViewModel(result, status, from, to, q));
