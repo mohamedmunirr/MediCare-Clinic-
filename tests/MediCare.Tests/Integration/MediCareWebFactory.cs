@@ -27,6 +27,10 @@ public sealed class MediCareWebFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(_environment);
+        builder.UseSetting("Database:MigrateOnStart", "false");
+        builder.UseSetting("Database:SeedDemoData", "false");
+        foreach (var f in new[] { "DoctorDiscovery", "Availability", "Appointment", "DoctorProfile", "WorkingHours", "MedicalRecord", "Prescription", "Account", "Patient", "Notification", "Specialization", "ClinicSettings", "Admin", "Report" })
+            builder.UseSetting($"Features:UseFake{f}", "true");
 
         builder.ConfigureAppConfiguration((_, config) =>
         {
