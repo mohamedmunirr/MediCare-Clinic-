@@ -17,7 +17,6 @@ namespace MediCare.Web.Controllers;
 public class DashboardController : Controller
 {
     private readonly IPatientService _patients;
-    private readonly INotificationService _notifications;
     private readonly IDoctorProfileService _doctorProfiles;
     private readonly IWorkingHoursService _workingHours;
     private readonly IAppointmentService _appointments;
@@ -27,7 +26,6 @@ public class DashboardController : Controller
 
     public DashboardController(
         IPatientService patients,
-        INotificationService notifications,
         IDoctorProfileService doctorProfiles,
         IWorkingHoursService workingHours,
         IAppointmentService appointments,
@@ -36,7 +34,6 @@ public class DashboardController : Controller
         IImageStorage imageStorage)
     {
         _patients = patients;
-        _notifications = notifications;
         _doctorProfiles = doctorProfiles;
         _workingHours = workingHours;
         _appointments = appointments;
@@ -48,7 +45,7 @@ public class DashboardController : Controller
     public IActionResult Index()
     {
         if (User.IsInRole(Roles.Patient))
-            return RedirectToAction(nameof(Patient));
+            return RedirectToAction("Index", "MyCare");
 
         if (User.IsInRole(Roles.Doctor))
             return RedirectToAction(nameof(Doctor));
@@ -57,26 +54,6 @@ public class DashboardController : Controller
             return RedirectToAction(nameof(Admin));
 
         return RedirectToAction("Login", "Account");
-    }
-
-    [Authorize(Roles = Roles.Patient)]
-    public async Task<IActionResult> Patient(CancellationToken ct)
-    {
-        var profile = User.GetPatientId() is int patientId
-            ? await _patients.GetProfileAsync(patientId, ct)
-            : await _patients.GetByUserIdAsync(User.GetUserId() ?? "", ct);
-
-        if (!profile.Success || profile.Data is null)
-            return NotFound("Patient profile was not found.");
-
-        var appointments = await _appointments.GetForPatientAsync(
-            profile.Data.Id, ct: ct);
-
-        var unread = await _notifications.UnreadCountAsync(
-            profile.Data.UserId, ct);
-
-        return View(new PatientDashboardViewModel(
-            profile.Data, appointments, unread));
     }
 
     [Authorize(Roles = Roles.Doctor)]

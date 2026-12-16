@@ -42,12 +42,16 @@ public class DemoDataTests
     [Fact]
     public void Generated_history_covers_twelve_months_with_a_rising_trend()
     {
-        var generated = DemoData.Create(Now).Appointments.Where(a => a.Id > 7).ToList();
+        var data = DemoData.Create(Now);
+        var generated = data.Appointments.Where(a => a.Id > 7).ToList();
         var perMonth = generated.GroupBy(a => new DateTime(a.StartUtc.Year, a.StartUtc.Month, 1)).OrderBy(g => g.Key).Select(g => g.Count()).ToList();
-        Assert.Equal(Enumerable.Range(0, 12).Select(m => 24 + 2 * m), perMonth);
+        Assert.Equal(Enumerable.Range(0, 12).Select(m => 6 + m), perMonth);
         Assert.All(generated, a => Assert.True(a.DoctorId <= 6, "only approved doctors get appointments"));
         Assert.All(generated.Where(a => a.StartUtc >= Now.Date), a => Assert.Contains(a.Status, new[] { AppointmentStatus.Pending, AppointmentStatus.Confirmed }));
         Assert.All(generated.Where(a => a.StartUtc >= Now.Date), a => Assert.NotEqual(6, a.PatientId));
+        Assert.All(data.Patients, p =>
+            Assert.True(data.Appointments.Count(a => a.PatientId == p.Id && a.StartUtc < Now.Date.AddDays(1)) <= 10,
+                $"Patient {p.Id} has more than 10 past demo appointments"));
     }
 
     [Fact]

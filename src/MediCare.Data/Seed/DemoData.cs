@@ -156,9 +156,13 @@ public static class DemoData
         Crafted(6, 3, 5, -5, 12, AppointmentStatus.Completed, "Skin allergy");
         Crafted(7, 5, 6, -3, 10, AppointmentStatus.Cancelled, "Consultation");
 
-        // Id 8 onward: 12 months of generated history. 24 appointments in the oldest month, 2 more each month
-        // after that, so the admin chart shows a trend.
+        // Id 8 onward: 12 months of generated history. 6 appointments in the oldest month, 1 more each month
+        // after that, so the admin chart shows a rising trend while limiting past appointments to 10 per patient.
+        const int maxPastPerPatient = 10;
         var taken = new HashSet<(int DoctorId, DateTime StartUtc)>(appointments.Select(a => (a.DoctorId, a.StartUtc)));
+        var pastCounts = patients.ToDictionary(p => p.Id, _ => 0);
+        foreach (var a in appointments.Where(a => a.StartUtc < today))
+            pastCounts[a.PatientId]++;
         var approved = doctors.Where(d => d.Status == DoctorStatus.Approved).ToList();
         var activePatients = patients.Where(p => p.IsActive).ToList();
         var rng = new Random(20261201);
@@ -170,9 +174,9 @@ public static class DemoData
             var monthStart = firstMonth.AddMonths(m);
             var workingDays = Enumerable.Range(0, DateTime.DaysInMonth(monthStart.Year, monthStart.Month))
                 .Select(i => monthStart.AddDays(i))
-                .Where(d => d.DayOfWeek != DayOfWeek.Friday && d.DayOfWeek != DayOfWeek.Saturday)
+                .Where(d => d.DayOfWeek != DayOfWeek.Friday && d.DayOfWeek != DayOfWeek.Saturday && d != today)
                 .ToList();
-            var count = 24 + 2 * m;
+            var count = 6 + m;
 
             for (var k = 0; k < count; k++)
             {
@@ -183,13 +187,17 @@ public static class DemoData
                     if (!taken.Add((doctor.Id, start))) continue;
 
                     var past = start < today;
-                    var pool = past ? patients : activePatients;
+                    var pool = past
+                        ? patients.Where(p => pastCounts[p.Id] < maxPastPerPatient).ToList()
+                        : activePatients;
+                    if (pool.Count == 0) break;
                     var patient = pool[rng.Next(pool.Count)];
 
                     AppointmentStatus status;
                     string? cancelReason = null;
                     if (past)
                     {
+                        pastCounts[patient.Id]++;
                         var r = rng.NextDouble();
                         if (r < 0.80) status = AppointmentStatus.Completed;
                         else if (r < 0.92) { status = AppointmentStatus.Cancelled; cancelReason = "Cancelled by the patient"; }

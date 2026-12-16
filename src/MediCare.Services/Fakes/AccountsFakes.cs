@@ -95,7 +95,7 @@ public class FakeAccountService : FakeBase, IAccountService
 
         var path = account.Role switch
         {
-            Roles.Patient => "/Dashboard/Patient",
+            Roles.Patient => "/MyCare",
             Roles.Doctor => "/Dashboard/Doctor",
             Roles.Admin => "/Dashboard/Admin",
             _ => "/"

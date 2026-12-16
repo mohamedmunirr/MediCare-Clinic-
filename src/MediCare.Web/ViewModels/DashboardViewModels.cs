@@ -2,11 +2,6 @@ using MediCare.Services.Contracts.Dtos;
 
 namespace MediCare.Web.ViewModels;
 
-public record PatientDashboardViewModel(
-    PatientProfileDto Profile,
-    IReadOnlyList<AppointmentDto> Appointments,
-    int UnreadNotifications);
-
 public record DoctorDashboardViewModel(
     DoctorProfileDto Profile,
     string? Email,

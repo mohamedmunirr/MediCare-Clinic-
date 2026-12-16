@@ -141,7 +141,7 @@ public class AccountController : Controller
                 return RedirectToAction(nameof(Login));
             }
         }
-        return RedirectToAction("Patient", "Dashboard");
+        return RedirectToAction("Index", "MyCare");
     }
 
     [HttpPost]
