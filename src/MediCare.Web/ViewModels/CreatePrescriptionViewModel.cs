@@ -4,7 +4,11 @@ namespace MediCare.Web.ViewModels;
 
 public class CreatePrescriptionViewModel
 {
-    public int MedicalRecordId { get; set; }
+    // Null when the prescription is issued directly for a patient without a visit record.
+    public int? MedicalRecordId { get; set; }
+
+    [StringLength(500)]
+    public string? Diagnosis { get; set; }
 
     [StringLength(1000)]
     public string? Notes { get; set; }

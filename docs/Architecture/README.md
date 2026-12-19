@@ -115,12 +115,15 @@ Local development needs only the .NET 8 SDK; with every Fake switched on it need
 
 Every service interface has a Fake in `MediCare.Services/Fakes` backed by one in-memory `FakeStore`, seeded from the
 same `DemoData` as the database seed (same ids and names). `ServiceRegistrations` reads `Features:UseFakeXxx` per
-service: `true` registers the Fake, `false` the real EF Core service. `appsettings.json` keeps most Fakes on so the app
-runs without SQL Server; `appsettings.Development.template.json` turns the finished real services on.
+service: `true` registers the Fake, `false` the real EF Core service. The tracked `appsettings.json` and
+`appsettings.Development.template.json` select the real services; the integration test host `MediCareWebFactory` forces
+all Fakes on, and local demos can enable them in an untracked development config.
 
-| Real and tested on SQL Server (6 Dec) | Still Fake only |
+| Real EF Core implementation (tracked default) | In-memory Fake |
 |---|---|
-| Account, Patient, Notification, DoctorDiscovery, DoctorProfile, Availability, Appointment, Specialization, ClinicSettings, Admin, Report | WorkingHours, MedicalRecord, Prescription, file storage |
+| Account, Patient, Notification, DoctorDiscovery, DoctorProfile, WorkingHours, MedicalRecord, Prescription, Availability, Appointment, Payment, Specialization, ClinicSettings, Admin, Report | The same feature set, selected per feature via `Features:UseFakeXxx = true` |
+
+File storage is local (`LocalFileStorage` / `LocalImageStorage`) rather than a Fake-backed service.
 
 ## 5. Cross-cutting concerns
 
@@ -130,7 +133,7 @@ runs without SQL Server; `appsettings.Development.template.json` turns the finis
   within a minute (security stamp). Controllers are restricted with `[Authorize(Roles = …)]`; patient and doctor ids
   come from claims (`patient_id`, `doctor_id`) added by `MediCareClaimsPrincipalFactory`, so users only reach their own data.
 - **Time:** the database stores UTC; working hours are in clinic time; only `IClinicClock` (Africa/Cairo) converts, and
-  every screen, notification and export shows Cairo time.
+  every screen, notification, report year/month bucket, demographics age and export timestamp uses Cairo time.
 - **Errors:** services return `ServiceResult` with a fixed `ErrorCode` that the UI maps to a friendly message.
   Unexpected exceptions go to `GlobalExceptionHandler`, which logs them with the request's trace id and shows `/Error`
   with only that id (no stack trace or data).

@@ -56,8 +56,12 @@ else
                             <h2>@p.PatientName</h2>
                             <small class="muted">Patient ID @p.PatientId</small>
                         </div>
-                        <a asp-controller="MedicalRecords" asp-action="Index" asp-route-patientId="@p.PatientId"
-                           class="btn dark sm">Medical records</a>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <a asp-controller="DoctorPrescriptions" asp-action="Create" asp-route-patientId="@p.PatientId"
+                               class="btn soft sm">New prescription</a>
+                            <a asp-controller="MedicalRecords" asp-action="Index" asp-route-patientId="@p.PatientId"
+                               class="btn dark sm">Medical records</a>
+                        </div>
                     </div>
                     <div class="dp-vit">
                         <div><small>Appointments</small><b>@p.TotalAppointments</b></div>

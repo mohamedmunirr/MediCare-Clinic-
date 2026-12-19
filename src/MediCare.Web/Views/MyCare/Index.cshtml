@@ -142,7 +142,7 @@ else
                                 <th>Type</th>
                                 <th class="num">Fee</th>
                                 <th>Status</th>
-                                <th class="ra">Doctor profile</th>
+                                <th class="ra">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -150,6 +150,7 @@ else
                             {
                                 var startLocal = Clock.ToClinicTime(a.StartUtc);
                                 var endLocal = Clock.ToClinicTime(a.EndUtc);
+                                var isOnline = a.Mode == ConsultationMode.Online;
                                 <tr>
                                     <td><strong>@a.BookingReference</strong></td>
                                     <td>
@@ -160,11 +161,20 @@ else
                                         @startLocal.ToString("ddd, d MMM yyyy", CultureInfo.InvariantCulture)
                                         <div class="muted">@startLocal.ToString("HH:mm", CultureInfo.InvariantCulture) – @endLocal.ToString("HH:mm", CultureInfo.InvariantCulture)</div>
                                     </td>
-                                    <td>@a.Type</td>
+                                    <td>
+                                        @a.Type
+                                        <div class="muted" style="font-size:11px">@(isOnline ? "Online video" : "In-clinic")</div>
+                                    </td>
                                     <td class="num">@a.Fee.ToString("0.##") EGP</td>
                                     <td>@await Html.PartialAsync("_UiStatus", a.Status.ToString())</td>
                                     <td class="ra">
-                                        <a class="btn out sm" asp-controller="DoctorProfiles" asp-action="Profile" asp-route-id="@a.DoctorId">View</a>
+                                        <div class="d-flex gap-2 justify-content-end flex-wrap">
+                                            @if (isOnline)
+                                            {
+                                                <a class="btn blue sm" href="/Consultations/Room/@a.Id">Join now</a>
+                                            }
+                                            <a class="btn out sm" asp-controller="DoctorProfiles" asp-action="Profile" asp-route-id="@a.DoctorId">View</a>
+                                        </div>
                                     </td>
                                 </tr>
                             }
@@ -217,7 +227,10 @@ else
                                         <div class="muted">@a.Specialty</div>
                                     </td>
                                     <td>@startLocal.ToString("ddd, d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)</td>
-                                    <td>@a.Type</td>
+                                    <td>
+                                        @a.Type
+                                        <div class="muted" style="font-size:11px">@(a.Mode == ConsultationMode.Online ? "Online video" : "In-clinic")</div>
+                                    </td>
                                     <td>@(string.IsNullOrWhiteSpace(a.Reason) ? "—" : a.Reason)</td>
                                     <td class="num">@a.Fee.ToString("0.##") EGP</td>
                                     <td>@await Html.PartialAsync("_UiStatus", a.Status.ToString())</td>
@@ -314,7 +327,7 @@ else
                 {
                     @await Html.PartialAsync("_UiState", UiStateModel.Empty(
                              "No prescriptions yet",
-                             "Prescriptions issued after your visits will appear here."))
+                             "Prescriptions issued by your doctors will appear here."))
                 }
                 else
                 {

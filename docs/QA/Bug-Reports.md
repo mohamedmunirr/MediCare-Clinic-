@@ -11,11 +11,11 @@ Rule Applied: External teammate defects are documented by **Service + Method** w
 | ID | Severity | Area | Owner | Service / Method / File | Status |
 |---|---|---|---|---|---|
 | `BUG-001` | Medium (P2) | Doctor Profile UI | Natalie | `Views/DoctorProfiles/Profile.cshtml` | **Fixed** (Day 9) |
-| `BUG-002` | High (P1) | Doctors Real Services | Leqaa | `IWorkingHoursService`, `IMedicalRecordService`, `IPrescriptionService` (`ServiceRegistrations.AddDoctorsFeature`) | **Open** (Not in `integration`) |
+| `BUG-002` | High (P1) | Doctors Real Services | Leqaa | `IWorkingHoursService`, `IMedicalRecordService`, `IPrescriptionService` (`ServiceRegistrations.AddDoctorsFeature`) | **Fixed** (real services integrated) |
 | `BUG-003` | High (P1) | Document Download Ownership | Leqaa | `IMedicalRecordService.GetDocumentAsync` | **Open** (Contract gap) |
-| `BUG-004` | High (P1) | Appointment Notification Link (404) | Mohamed | `AppointmentsController` (`Details` action) | **Open** |
-| `BUG-005` | Medium (P2) | Dashboard Coupling to `FakeStore` | Dashboard / Account Owner | `DashboardController.Doctor`, `DashboardController.Admin` | **Open** |
-| `BUG-006` | Medium (P2) | Dead Doctor Navigation Links | Leqaa | `Views/Shared/_Nav.cshtml` (Doctor `Schedule` & `Patients`) | **Open** |
+| `BUG-004` | High (P1) | Appointment Notification Link (404) | Mohamed | `AppointmentsController` (`Details` action) | **Fixed** |
+| `BUG-005` | Medium (P2) | Dashboard Coupling to `FakeStore` | Dashboard / Account Owner | `DashboardController.Doctor`, `DashboardController.Admin` | **Fixed** (legacy Admin dashboard removed; controllers use services) |
+| `BUG-006` | Medium (P2) | Dead Doctor Navigation Links | Leqaa | `Views/Shared/_Nav.cshtml` (Doctor `Schedule` & `Patients`) | **Fixed** |
 | `BUG-007` | Low (P3) | Prototype Token & Hover Parity | Natalie | `wwwroot/css/ui-kit.css` | **Fixed** (Day 9) |
 
 ---
@@ -32,7 +32,7 @@ Rule Applied: External teammate defects are documented by **Service + Method** w
 
 ---
 
-### `BUG-002` — Real implementations for Working Hours, Medical Records, and Prescriptions missing on `integration` (Open)
+### `BUG-002` — Real implementations for Working Hours, Medical Records, and Prescriptions missing on `integration` (Fixed)
 - **Severity:** High (P1)
 - **Owner:** Leqaa
 - **Service & Methods:**
@@ -43,6 +43,7 @@ Rule Applied: External teammate defects are documented by **Service + Method** w
 - **Observed Behavior:** Switching `Features:UseFakeWorkingHours`, `Features:UseFakeMedicalRecord`, or `Features:UseFakePrescription` to `false` throws `FeatureFlags.NotReady(...)` at application startup because no real EF Core service implementations are registered on `integration`.
 - **Expected Behavior:** Real EF Core implementations should be merged and registered in the `else` branches of `AddDoctorsFeature` so full database mode works end-to-end.
 - **Impact:** Patient `MyCare` records/documents and `Prescriptions` pages can only be verified against Fakes on `integration`.
+- **Resolution:** Real `WorkingHoursService`, `MedicalRecordService` and `PrescriptionService` are implemented under `src/MediCare.Services/Implementations/Doctors` and wired in `AddDoctorsFeature` (`UseFake* = false`). The tracked `appsettings.json` uses the real services; Fakes remain for demo/test mode.
 
 ---
 
@@ -56,30 +57,44 @@ Rule Applied: External teammate defects are documented by **Service + Method** w
 
 ---
 
-### `BUG-004` — Notification link `/Appointments/Details/{id}` returns 404 (Open)
+### `BUG-004` — Notification link `/Appointments/Details/{id}` returns 404 (Fixed)
 - **Severity:** High (P1)
 - **Owner:** Mohamed
 - **Service / Controller / Method:** `NotificationFactory.ForAppointment` (`src/MediCare.Services/Accounts/NotificationFactory.cs`) links to `/Appointments/Details/{id}`; `AppointmentsController` (`src/MediCare.Web/Controllers/AppointmentsController.cs`)
-- **Observed Behavior:** `AppointmentsController` defines `Index`, `Cancel`, and `Reschedule`, but has no `Details(int id)` action. Clicking an appointment notification in the inbox navigates to `/Appointments/Details/{id}` and triggers a 404 `/Error/404`.
-- **Expected Behavior:** `AppointmentsController` should implement `[HttpGet("Appointments/Details/{id:int}")] Details(int id, CancellationToken ct)` backed by `IAppointmentService.GetByIdAsync` with ownership verification, or `NotificationFactory` and `AppointmentsController` should align on an existing route.
+- **Observed Behavior:** `AppointmentsController` defined `Index`, `Cancel`, and `Reschedule`, but had no `Details(int id)` action. Clicking an appointment notification in the inbox navigated to `/Appointments/Details/{id}` and triggered a 404 `/Error/404`.
+- **Resolution:** Added `[HttpGet("Appointments/Details/{id:int}")] Details` with owner-only checks (patient or the appointment's doctor). Joinable online visits redirect to `/Consultations/Room/{id}` (the doctor must confirm a pending request first; patients may wait in the room); otherwise patients go to the matching `/Appointments?tab=...` list and doctors to `/Dashboard/Doctor`. Notifications for other features still link to their own destinations (`/Prescriptions/Print/{id}`, `/Consultations/Room/{id}`).
 
 ---
 
-### `BUG-005` — `DashboardController` directly injects `FakeStore` even when real Identity/EF services are active (Open)
+### `BUG-005` — `DashboardController` directly injects `FakeStore` even when real Identity/EF services are active (Fixed)
 - **Severity:** Medium (P2)
 - **Owner:** Account / Dashboard Owner
 - **Location:** `src/MediCare.Web/Controllers/DashboardController.cs` (lines 24, 75, 93)
 - **Observed Behavior:** `DashboardController` depends directly on `FakeStore` and reads `account?.Email`, `account?.Phone`, and `account?.LicenseNumber` from `_fakeStore.Accounts` inside `Doctor()` and `Admin()`. When running with `UseFakeAccount = false` and `UseFakeDoctorProfile = false` against SQL Server, newly registered or non-fake accounts do not exist in `_fakeStore.Accounts`, resulting in blank contact/license metadata on the dashboard.
 - **Expected Behavior:** Controllers should depend only on service interfaces (`IAccountService`, `IDoctorProfileService`, etc.) rather than `FakeStore` directly.
+- **Resolution:** `DashboardController` no longer injects `FakeStore`; its legacy `Admin` view/actions were removed and Admins redirect to `/Admin/Overview`. Admin doctor contact/license review now uses `IDoctorProfileService.GetForAdminAsync` returning `AdminDoctorDetailDto`, keeping the public `DoctorProfileDto` free of contact data.
 
 ---
 
-### `BUG-006` — Doctor navigation links for Schedule and Patients are `#` placeholders (Open)
+### `BUG-006` — Doctor navigation links for Schedule and Patients are `#` placeholders (Fixed)
 - **Severity:** Medium (P2)
 - **Owner:** Leqaa
 - **Location:** `src/MediCare.Web/Views/Shared/_Nav.cshtml` (lines 22–23)
 - **Observed Behavior:** Signed-in Doctor users see `Schedule` and `Patients` tabs pointing to `href="#"`.
 - **Expected Behavior:** Point these navigation links to the Doctor Schedule and Doctor Patients controllers once Leqaa merges those screens.
+- **Resolution:** `_Nav.cshtml` now links Doctors to `/Schedule` (`ScheduleController`) and `/MyPatients` (`MyPatientsController`).
+
+---
+
+## Day 10 Admin Audit Fixes
+
+| Finding | Resolution | Coverage |
+|---|---|---|
+| Admin sign-in/redirect targeted legacy `/Dashboard/Admin` | Admin login and `/Dashboard` redirect to `/Admin/Overview`; legacy Admin dashboard view, actions and routes removed (`/Dashboard/Admin` returns 404) | `SmokeTests`, `AuthorizationTests`, `MalakAuthorizationTests` |
+| Clinic settings were no-ops | `ClinicName` drives title/header brand; `DefaultSlotMinutes` seeds new doctor profiles/schedules; `ApproveDoctorsManually = false` auto-approves new doctors; `AllowDarkMode = false` forces light theme and hides toggle; `SmsEnabled`/`EmailEnabled` gate outbound delivery globally while keeping the in-app inbox/push | `AdminSettingsUiTests`, `IdentityAccountServiceTests`, `FakeAccountServiceTests`, `EfNotificationServiceTests`, `ReportTests` |
+| Admin doctor review hid contact/license details | `AdminDoctorDetailDto` + `GetForAdminAsync` expose email/phone/license/bio only to Admin review; public profile DTO remains unchanged | `AdminDoctorDetailTests`, `AdminDoctorReviewUiTests` |
+| Report years and export timestamps used UTC instead of Cairo | Report year/bucketing and demographics use Cairo clinic time; cancelled/rejected visits excluded from revenue; exports stamp Cairo time | `ReportTests`, `ExportTests` |
+| Documentation described removed Admin routes, stale approval/theme/settings behavior | Updated `docs/API`, `docs/UserManual`, QA docs and UI guides | Reviewed docs |
 
 ---
 

@@ -16,8 +16,26 @@ document.addEventListener('DOMContentLoaded', function () {
     var tkEl = document.getElementById('tk');
     var barsEl = document.getElementById('bars');
     var tkCodeEl = tkEl ? tkEl.querySelector('.tk-code') : null;
+    var tkModeEl = document.getElementById('tkmode');
+    var tkPayEl = document.getElementById('tkpay');
     var defaultCodeText = tkCodeEl ? tkCodeEl.textContent : '';
     var defaultBtnText = confirmBtn ? confirmBtn.textContent : 'Confirm booking';
+
+    // Keep the live ticket preview in step with the consultation mode and payment method choices.
+    var modeLabels = { InPerson: 'In-clinic', Online: 'Online video' };
+    var payLabels = { Cash: 'Cash at clinic', Card: 'Card online (demo)', Wallet: 'Wallet online (demo)' };
+    function checkedValue(name) {
+        var el = document.querySelector('input[name="' + name + '"]:checked');
+        return el ? el.value : '';
+    }
+    function updateChoicesPreview() {
+        flipText(tkModeEl, modeLabels[checkedValue('Mode')] || 'In-clinic');
+        flipText(tkPayEl, payLabels[checkedValue('PaymentMethod')] || 'Cash at clinic');
+    }
+    document.querySelectorAll('input[name="Mode"], input[name="PaymentMethod"]').forEach(function (radio) {
+        radio.addEventListener('change', updateChoicesPreview);
+    });
+    updateChoicesPreview();
 
     // Generate decorative barcode bars
     if (barsEl) {
@@ -225,6 +243,13 @@ document.addEventListener('DOMContentLoaded', function () {
                             confirmBtn.textContent = defaultBtnText;
                         }
                         showToast((resp.data && resp.data.message) || 'Could not complete booking.', 'err');
+                        return;
+                    }
+
+                    // Card and wallet bookings go straight to the simulated checkout page.
+                    if (resp.data.redirectUrl) {
+                        showToast(resp.data.message, 'ok');
+                        window.location.href = resp.data.redirectUrl;
                         return;
                     }
 

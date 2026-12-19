@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace MediCare.Data.Seed;
 
-// Reference data is always seeded. Demo data (users, doctors, patients, 12 months of appointments, payments) is
+// Reference data is always seeded. Demo data (users, doctors, patients, the small appointment set, payments) is
 // seeded only when Database:SeedDemoData is true and the database has no users, doctors, patients or appointments yet.
 // Everything comes from DemoData, the same source FakeStore reads, so the database and the Fakes show the same rows.
 public static class DbSeeder
@@ -134,6 +134,7 @@ public static class DbSeeder
             EndUtc = a.EndUtc,
             Status = a.Status,
             Type = a.Type,
+            Mode = a.Mode,
             Reason = a.Reason,
             Fee = a.Fee,
             CancelReason = a.CancelReason,

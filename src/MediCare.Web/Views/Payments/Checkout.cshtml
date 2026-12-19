@@ -1,0 +1,71 @@
+@model PaymentCheckoutViewModel
+@{
+    ViewData["Title"] = "Checkout";
+    var a = Model.Appointment;
+    var p = Model.Payment;
+    var isOnline = a.Mode == ConsultationMode.Online;
+    string MethodLabel(PaymentMethod m) => m switch
+    {
+        PaymentMethod.Cash => "Cash at the clinic",
+        PaymentMethod.Card => "Card (simulated gateway)",
+        PaymentMethod.Wallet => "Wallet (simulated gateway)",
+        _ => m.ToString()
+    };
+    string PayCss(PaymentStatus s) => s switch
+    {
+        PaymentStatus.Paid => "s-done",
+        PaymentStatus.Refunded => "s-cancelled",
+        PaymentStatus.Failed => "s-cancelled",
+        _ => "s-pending"
+    };
+}
+<div class="pay-shell">
+    <div class="bk-head">
+        <a class="back" href="/Appointments">← My appointments</a>
+        <div class="eyebrow">Checkout · Demo simulation</div>
+    </div>
+
+    <div class="card pay-card">
+        <div class="eyebrow">Consultation fee</div>
+        <div class="pay-amount">@p.Amount.ToString("0.##") <small>EGP</small></div>
+
+        <div class="pay-rows">
+            <div class="kv"><span>Doctor</span><b>@a.DoctorName · @a.Specialty</b></div>
+            <div class="kv"><span>Date &amp; time (Cairo)</span><b>@Model.LocalTime</b></div>
+            <div class="kv"><span>Reference</span><b>@a.BookingReference</b></div>
+            <div class="kv"><span>Consultation</span><b>@(isOnline ? "Online video consultation" : "In-clinic visit (offline)")</b></div>
+            <div class="kv"><span>Payment method</span><b>@MethodLabel(p.Method)</b></div>
+            <div class="kv"><span>Status</span><b><span class="status @PayCss(p.Status)">@p.Status</span></b></div>
+        </div>
+
+        @if (p.CanPayOnline)
+        {
+            <div class="pay-demo">
+                <b>Simulated payment gateway</b>
+                <p>This is a demo checkout for the MediCare project. No real money is taken, and no card or wallet details are collected or stored.</p>
+            </div>
+            <form method="post" asp-controller="Payments" asp-action="Pay" asp-route-id="@a.Id">
+                <button type="submit" class="btn dark bk-submit">Pay @p.Amount.ToString("0.##") EGP now (demo)</button>
+            </form>
+            <p class="pay-actions"><a class="btn ghost" href="/Appointments">Pay later</a></p>
+        }
+        else if (p.Status == PaymentStatus.Paid)
+        {
+            <div class="alert ok" role="status">This consultation is paid. Thank you!</div>
+            <p class="pay-actions">
+                <a class="btn" href="/Book/Confirmation/@a.Id">View booking</a>
+                <a class="btn ghost" href="/Appointments">My appointments</a>
+            </p>
+        }
+        else if (p.Method == PaymentMethod.Cash && p.Status == PaymentStatus.Pending)
+        {
+            <div class="alert ok" role="status">This appointment is set to be paid in cash at the clinic. There is nothing to pay online.</div>
+            <p class="pay-actions"><a class="btn" href="/Appointments">My appointments</a></p>
+        }
+        else
+        {
+            <div class="alert err" role="alert">This payment can no longer be paid online.</div>
+            <p class="pay-actions"><a class="btn" href="/Appointments">My appointments</a></p>
+        }
+    </div>
+</div>

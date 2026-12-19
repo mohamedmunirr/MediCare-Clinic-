@@ -11,5 +11,9 @@ public class SignalRRealtimeNotifier : IRealtimeNotifier
 
     // Clients listen to the "notify" message (Malak's SignalR client shows the toast and bumps the bell).
     public Task PushAsync(string userId, string title, string body, CancellationToken ct = default) =>
-        _hub.Clients.User(userId).SendAsync("notify", new { title, body }, ct);
+        PushAsync(userId, title, body, null, ct);
+
+    // The link lets the client make the live toast open the notification's destination when clicked.
+    public Task PushAsync(string userId, string title, string body, string? link, CancellationToken ct = default) =>
+        _hub.Clients.User(userId).SendAsync("notify", new { title, body, link }, ct);
 }

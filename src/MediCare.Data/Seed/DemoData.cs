@@ -39,7 +39,7 @@ public record DemoPatient(int Id, string FullName, string BloodType, string? All
 }
 
 public record DemoAppointment(int Id, int DoctorId, int PatientId, DateTime StartUtc, int SlotMinutes, AppointmentStatus Status,
-    AppointmentType Type, string Reason, decimal Fee, string? CancelReason)
+    AppointmentType Type, string Reason, decimal Fee, string? CancelReason, ConsultationMode Mode = ConsultationMode.InPerson)
 {
     public string BookingReference => "MC-" + (10000 + Id);
     public DateTime EndUtc => StartUtc.AddMinutes(SlotMinutes);
@@ -91,7 +91,8 @@ public static class DemoData
     };
 
     // Paid for Completed (paid when the visit ended), Pending for Pending/Confirmed (due at the visit), none for
-    // Cancelled/Rejected. Method alternates cash/card so the admin screens have both.
+    // Cancelled/Rejected. Cash by default, Card every third row, and the patient's pending appointment #2 uses Wallet
+    // so every payment method shows in the demo (including an unpaid online payment the patient can pay from the UI).
     public static DemoPayment? PaymentFor(DemoAppointment a) => a.Status switch
     {
         AppointmentStatus.Completed => new DemoPayment(a.Id, a.Fee, a.StartUtc, a.EndUtc, Method(a), PaymentStatus.Paid),
@@ -99,16 +100,11 @@ public static class DemoData
         _ => null
     };
 
-    private static PaymentMethod Method(DemoAppointment a) => a.Id % 3 == 0 ? PaymentMethod.Card : PaymentMethod.Cash;
+    private static PaymentMethod Method(DemoAppointment a) =>
+        a.Id % 3 == 0 ? PaymentMethod.Card : a.Id == 2 ? PaymentMethod.Wallet : PaymentMethod.Cash;
 
-    private static readonly string[] Reasons =
-    {
-        "Routine check", "Follow-up", "Blood pressure review", "Chest discomfort", "Skin allergy", "Headache",
-        "Back pain", "Test results review", "Prescription renewal", "Second opinion"
-    };
-
-    // Same input day gives the same data (fixed random seed), so the database and the Fakes match when both are
-    // created on the same day. The window is the current month plus the 11 before it (12 months).
+    // Same input day gives the same data, so the database and the Fakes match when both are
+    // created on the same day. Only 5 future visits (#1-#5) and 3 past visits (#6-#8) are kept for testing.
     public static DemoDataSet Create(DateTime utcNow)
     {
         var today = DateTime.SpecifyKind(utcNow.Date, DateTimeKind.Utc);
@@ -153,79 +149,33 @@ public static class DemoData
 
         // Ids 1-7: the hand-made set the UI was built against (relative to tomorrow), unchanged.
         var tomorrow = today.AddDays(1);
-        void Crafted(int id, int doctorId, int patientId, int dayOffset, int hour, AppointmentStatus status, string reason)
+        void Crafted(int id, int doctorId, int patientId, int dayOffset, int hour, AppointmentStatus status, string reason,
+            ConsultationMode mode = ConsultationMode.InPerson)
         {
             var doctor = doctors.First(d => d.Id == doctorId);
             appointments.Add(new DemoAppointment(id, doctorId, patientId, tomorrow.AddDays(dayOffset).AddHours(hour), doctor.SlotMinutes,
                 status, AppointmentType.Consultation, reason, doctor.Fee,
-                status == AppointmentStatus.Cancelled ? "Cancelled by the patient" : null));
+                status == AppointmentStatus.Cancelled ? "Cancelled by the patient" : null, mode));
         }
-        Crafted(1, 1, 1, 0, 10, AppointmentStatus.Confirmed, "Blood pressure review");
+        // #1 (confirmed, online) gives the demo patient an active video consultation; #3 (pending, online) gives
+        // doctor 1 a request to confirm before it can be joined as a second online consultation. #2 stays in-clinic
+        // so the patient has both visit modes in the list.
+        Crafted(1, 1, 1, 0, 10, AppointmentStatus.Confirmed, "Blood pressure review", ConsultationMode.Online);
         Crafted(2, 2, 1, 5, 13, AppointmentStatus.Pending, "Routine check");
-        Crafted(3, 1, 2, 0, 11, AppointmentStatus.Pending, "Chest discomfort");
+        Crafted(3, 1, 2, 0, 11, AppointmentStatus.Pending, "Chest discomfort", ConsultationMode.Online);
         Crafted(4, 1, 3, 1, 9, AppointmentStatus.Pending, "ECG review");
         Crafted(5, 1, 4, 2, 11, AppointmentStatus.Confirmed, "Follow-up");
-        Crafted(6, 3, 5, -5, 12, AppointmentStatus.Completed, "Skin allergy");
+        Crafted(6, 3, 5, -5, 12, AppointmentStatus.Completed, "Skin allergy", ConsultationMode.Online);
         Crafted(7, 5, 6, -3, 10, AppointmentStatus.Cancelled, "Consultation");
 
-        // Id 8 onward: 12 months of generated history. 6 appointments in the oldest month, 1 more each month
-        // after that, so the admin chart shows a rising trend while limiting past appointments to 10 per patient.
-        const int maxPastPerPatient = 10;
-        var taken = new HashSet<(int DoctorId, DateTime StartUtc)>(appointments.Select(a => (a.DoctorId, a.StartUtc)));
-        var pastCounts = patients.ToDictionary(p => p.Id, _ => 0);
-        foreach (var a in appointments.Where(a => a.StartUtc < today))
-            pastCounts[a.PatientId]++;
-        var approved = doctors.Where(d => d.Status == DoctorStatus.Approved).ToList();
-        var activePatients = patients.Where(p => p.IsActive).ToList();
-        var rng = new Random(20261201);
-        var nextId = appointments.Count + 1;
-        var firstMonth = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-11);
-
-        for (var m = 0; m < 12; m++)
-        {
-            var monthStart = firstMonth.AddMonths(m);
-            var workingDays = Enumerable.Range(0, DateTime.DaysInMonth(monthStart.Year, monthStart.Month))
-                .Select(i => monthStart.AddDays(i))
-                .Where(d => d.DayOfWeek != DayOfWeek.Friday && d.DayOfWeek != DayOfWeek.Saturday && d != today)
-                .ToList();
-            var count = 6 + m;
-
-            for (var k = 0; k < count; k++)
-            {
-                for (var attempt = 0; attempt < 200; attempt++)
-                {
-                    var doctor = approved[rng.Next(approved.Count)];
-                    var start = workingDays[rng.Next(workingDays.Count)].AddMinutes(9 * 60 + 30 * rng.Next(16));   // 09:00 to 16:30
-                    if (!taken.Add((doctor.Id, start))) continue;
-
-                    var past = start < today;
-                    var pool = past
-                        ? patients.Where(p => pastCounts[p.Id] < maxPastPerPatient).ToList()
-                        : activePatients;
-                    if (pool.Count == 0) break;
-                    var patient = pool[rng.Next(pool.Count)];
-
-                    AppointmentStatus status;
-                    string? cancelReason = null;
-                    if (past)
-                    {
-                        pastCounts[patient.Id]++;
-                        var r = rng.NextDouble();
-                        if (r < 0.80) status = AppointmentStatus.Completed;
-                        else if (r < 0.92) { status = AppointmentStatus.Cancelled; cancelReason = "Cancelled by the patient"; }
-                        else { status = AppointmentStatus.Rejected; cancelReason = "Doctor unavailable at this time"; }
-                    }
-                    else status = rng.NextDouble() < 0.4 ? AppointmentStatus.Pending : AppointmentStatus.Confirmed;
-
-                    var t = rng.NextDouble();
-                    var type = t < 0.75 ? AppointmentType.Consultation : t < 0.97 ? AppointmentType.FollowUp : AppointmentType.Emergency;
-
-                    appointments.Add(new DemoAppointment(nextId++, doctor.Id, patient.Id, start, doctor.SlotMinutes, status, type,
-                        Reasons[rng.Next(Reasons.Length)], doctor.Fee, cancelReason));
-                    break;
-                }
-            }
-        }
+        // Id 8: one extra completed past visit so the demo doctor has a "last visit" to show for patient 1.
+        // Together with #6 (Completed) and #7 (Cancelled) the demo keeps only 3 past appointments in total,
+        // which is enough to exercise history screens without burying the active visits under fake history.
+        var pastStart = today.AddDays(-12);
+        while (pastStart.DayOfWeek is DayOfWeek.Friday or DayOfWeek.Saturday)
+            pastStart = pastStart.AddDays(-1);
+        appointments.Add(new DemoAppointment(8, 1, 1, pastStart.AddHours(10), 30, AppointmentStatus.Completed,
+            AppointmentType.Consultation, "Blood pressure review", 450m, null));
 
         return new DemoDataSet(specializations, doctors, patients, appointments);
     }

@@ -38,6 +38,9 @@ public static class ServiceRegistrations
         if (FeatureFlags.UseFake(c, "Appointment")) s.AddScoped<IAppointmentService, FakeAppointmentService>();
         else s.AddScoped<IAppointmentService, AppointmentService>();
 
+        if (FeatureFlags.UseFake(c, "Payment")) s.AddScoped<IPaymentService, FakePaymentService>();
+        else s.AddScoped<IPaymentService, MediCare.Services.Implementations.Payments.PaymentService>();
+
         return s;
     }
 
@@ -92,6 +95,7 @@ public static class ServiceRegistrations
         else s.AddScoped<INotificationService, EfNotificationService>();
 
         s.AddScoped<INotificationFactory, MediCare.Services.Accounts.NotificationFactory>();
+        s.AddScoped<IConsultationJoinNotifier, MediCare.Services.Accounts.ConsultationJoinNotifier>();
         s.AddScoped<IRealtimeNotifier, LogRealtimeNotifier>();
         s.AddHostedService<ReminderWorker>();   // 24h appointment reminders (Reminders:Enabled to switch off)
 

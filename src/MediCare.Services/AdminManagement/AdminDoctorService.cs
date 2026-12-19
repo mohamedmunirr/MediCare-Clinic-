@@ -25,7 +25,7 @@ public class AdminDoctorService : IAdminDoctorService
     public Task<IReadOnlyList<DoctorProfileDto>> ListAsync(DoctorStatus? status, string? search, CancellationToken ct = default) =>
         _doctors.ListForAdminAsync(status, string.IsNullOrWhiteSpace(search) ? null : search.Trim(), ct);
 
-    public Task<ServiceResult<DoctorProfileDto>> GetAsync(int doctorId, CancellationToken ct = default) => _doctors.GetAsync(doctorId, ct);
+    public Task<ServiceResult<AdminDoctorDetailDto>> GetAsync(int doctorId, CancellationToken ct = default) => _doctors.GetForAdminAsync(doctorId, ct);
 
     public async Task<ServiceResult<DoctorStatus>> ApplyAsync(int doctorId, DoctorAdminAction action, string? adminUserId, CancellationToken ct = default)
     {

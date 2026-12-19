@@ -85,14 +85,30 @@ public class FakeAppointmentService : FakeBase, IAppointmentService
         var p = _s.Patients.FirstOrDefault(x => x.Id == r.PatientId && x.IsActive);
         if (d is null || p is null) return ServiceResult<AppointmentDto>.Fail(ErrorCodes.NotFound);
         if (!await _availability.IsSlotFreeAsync(r.DoctorId, r.StartUtc, ct)) return ServiceResult<AppointmentDto>.Fail(ErrorCodes.SlotTaken);
+        if (!Enum.IsDefined(r.Mode) || !Enum.IsDefined(r.PaymentMethod)) return ServiceResult<AppointmentDto>.Fail(ErrorCodes.Invalid);
         lock (_s.Lock)
         {
             var id = _s.NextId++;
             var a = new AppointmentDto(id, "MC-" + (10000 + id), d.Id, d.FullName, d.Specialty, p.Id, p.FullName,
-                r.StartUtc, r.StartUtc.AddMinutes(d.SlotMinutes), AppointmentStatus.Pending, r.Type, r.Reason, d.Fee);
+                r.StartUtc, r.StartUtc.AddMinutes(d.SlotMinutes), AppointmentStatus.Pending, r.Type, r.Reason, d.Fee, r.Mode);
             _s.Appointments.Add(a);
+            // Same rule as the real service: a Pending consultation-fee payment is created with the booking.
+            var paymentId = _s.Payments.Count == 0 ? 1 : _s.Payments.Max(x => x.Id) + 1;
+            _s.Payments.Add(new PaymentDto(paymentId, a.Id, a.Fee, a.StartUtc, null, r.PaymentMethod, PaymentStatus.Pending, PaymentType.ConsultationFee));
             return ServiceResult<AppointmentDto>.Ok(a);
         }
+    }
+
+    // Mirrors AppointmentService: Completed collects a Pending cash payment; Cancelled/Rejected refunds a Paid one.
+    private void SyncPayment(AppointmentDto a, AppointmentStatus to)
+    {
+        var index = _s.Payments.FindIndex(p => p.AppointmentId == a.Id && p.Type == PaymentType.ConsultationFee);
+        if (index < 0) return;
+        var payment = _s.Payments[index];
+        if (to == AppointmentStatus.Completed && payment.Status == PaymentStatus.Pending)
+            _s.Payments[index] = payment with { Status = PaymentStatus.Paid, PaidAtUtc = DateTime.UtcNow };
+        else if (to is AppointmentStatus.Cancelled or AppointmentStatus.Rejected && payment.Status == PaymentStatus.Paid)
+            _s.Payments[index] = payment with { Status = PaymentStatus.Refunded };
     }
 
     private Task<ServiceResult> SetStatus(int id, AppointmentStatus st, Func<AppointmentDto, bool>? guard = null)
@@ -103,6 +119,7 @@ public class FakeAppointmentService : FakeBase, IAppointmentService
             if (i < 0) return Fail(ErrorCodes.NotFound);
             if (guard is not null && !guard(_s.Appointments[i])) return Fail(ErrorCodes.NotAllowed);
             _s.Appointments[i] = _s.Appointments[i] with { Status = st };
+            SyncPayment(_s.Appointments[i], st);
             return Ok();
         }
     }
@@ -131,6 +148,8 @@ public class FakeAppointmentService : FakeBase, IAppointmentService
         {
             var i = _s.Appointments.FindIndex(a => a.Id == r.AppointmentId);
             _s.Appointments[i] = old with { StartUtc = r.NewStartUtc, EndUtc = r.NewStartUtc + (old.EndUtc - old.StartUtc), Status = AppointmentStatus.Pending };
+            var p = _s.Payments.FindIndex(x => x.AppointmentId == old.Id && x.Type == PaymentType.ConsultationFee && x.Status == PaymentStatus.Pending);
+            if (p >= 0) _s.Payments[p] = _s.Payments[p] with { DueDateUtc = r.NewStartUtc };
             return ServiceResult<AppointmentDto>.Ok(_s.Appointments[i]);
         }
     }

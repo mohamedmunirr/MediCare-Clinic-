@@ -1,5 +1,6 @@
 using MediCare.Services.Contracts.Admin;
 using MediCare.Services.Contracts.Common;
+using MediCare.Services.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -21,11 +22,13 @@ public class AdminReportsController : ControllerBase
     private const int MaxTake = 20;
     private readonly IReportService _reports;
     private readonly IAdminService _admin;
+    private readonly IClinicClock _clock;
 
-    public AdminReportsController(IReportService reports, IAdminService admin)
+    public AdminReportsController(IReportService reports, IAdminService admin, IClinicClock clock)
     {
         _reports = reports;
         _admin = admin;
+        _clock = clock;
     }
 
     [HttpGet("summary")]
@@ -33,7 +36,7 @@ public class AdminReportsController : ControllerBase
 
     [HttpGet("monthly")]
     public async Task<IActionResult> Monthly(int? year, CancellationToken ct) =>
-        ValidYear(year, out var y) ? Ok(await _reports.MonthlyAppointmentsAsync(y, ct)) : BadYear();
+        ValidYear(year, out var y, _clock) ? Ok(await _reports.MonthlyAppointmentsAsync(y, ct)) : BadYear();
 
     [HttpGet("top-doctors")]
     public async Task<IActionResult> TopDoctors(int take = 5, CancellationToken ct = default) =>
@@ -48,11 +51,16 @@ public class AdminReportsController : ControllerBase
 
     [HttpGet("revenue")]
     public async Task<IActionResult> Revenue(int? year, CancellationToken ct) =>
-        ValidYear(year, out var y) ? Ok(await _reports.RevenueAsync(y, ct)) : BadYear();
+        ValidYear(year, out var y, _clock) ? Ok(await _reports.RevenueAsync(y, ct)) : BadYear();
 
-    internal static bool ValidYear(int? year, out int value)
+    internal static bool ValidYear(int? year, out int value, IClinicClock? clock = null)
     {
-        value = year ?? DateTime.UtcNow.Year;
+        if (year is null)
+        {
+            clock ??= new ClinicClock();
+            year = clock.ToClinicTime(clock.UtcNow).Year;   // the clinic's calendar year, not the server's UTC year
+        }
+        value = year.Value;
         return value is >= 2000 and <= 2100;
     }
 

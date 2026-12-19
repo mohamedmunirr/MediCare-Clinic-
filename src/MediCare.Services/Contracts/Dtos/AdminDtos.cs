@@ -16,3 +16,6 @@ public record NamedCount(string Name, int Count);
 public record NamedAmount(string Name, decimal Amount);
 public record DemographicsDto(int Patients, IReadOnlyList<NamedCount> Gender, IReadOnlyList<NamedCount> AgeBands);
 public record RevenueReportDto(int Year, decimal Paid, decimal Pending, IReadOnlyList<NamedAmount> BySpecialization);
+
+// Admin-only review shape: contact and licence details stay off the public DoctorProfileDto.
+public record AdminDoctorDetailDto(DoctorProfileDto Profile, string? Email, string? Phone, string? LicenseNumber);

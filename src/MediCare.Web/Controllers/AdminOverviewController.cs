@@ -17,20 +17,22 @@ public class AdminOverviewController : Controller
     private readonly IAdminService _admin;
     private readonly IReportService _reports;
     private readonly IAdminDoctorService _doctors;
+    private readonly IClinicClock _clock;
     private readonly ILogger<AdminOverviewController> _log;
 
-    public AdminOverviewController(IAdminService admin, IReportService reports, IAdminDoctorService doctors, ILogger<AdminOverviewController> log)
+    public AdminOverviewController(IAdminService admin, IReportService reports, IAdminDoctorService doctors, IClinicClock clock, ILogger<AdminOverviewController> log)
     {
         _log = log;
         _admin = admin;
         _reports = reports;
         _doctors = doctors;
+        _clock = clock;
     }
 
     [HttpGet("")]
     public async Task<IActionResult> Index(int? year, CancellationToken ct)
     {
-        var now = DateTime.UtcNow;
+        var now = _clock.ToClinicTime(_clock.UtcNow);   // report years and months are Cairo clinic time
         var years = Enumerable.Range(0, 3).Select(i => now.Year - i).ToList();
         var y = year is int v && years.Contains(v) ? v : now.Year;
         var thisMonth = (await _reports.MonthlyAppointmentsAsync(now.Year, ct))[now.Month - 1].Count;
@@ -42,7 +44,7 @@ public class AdminOverviewController : Controller
     [HttpGet("/Admin/Reports/export")]
     public async Task<IActionResult> Export(string? format, int? year, CancellationToken ct)
     {
-        var y = year ?? DateTime.UtcNow.Year;
+        var y = year ?? _clock.ToClinicTime(_clock.UtcNow).Year;
         var result = await _reports.ExportAsync(format ?? "", y, ct);
         if (!result.Success || result.Data is null)
         {

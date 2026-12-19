@@ -238,6 +238,10 @@ html:not(.js) .ui-picker-field { display: none; }     /* no scripts: the page of
 }
 .ui-toast--err { background: var(--err-t); color: var(--paper); }
 .ui-toast__text { flex: 1; min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
+.ui-toast--clickable { cursor: pointer; }
+.ui-toast--clickable:hover { filter: brightness(1.08); }
+.ui-toast--clickable:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ui-toast__cta { flex: none; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .16); font-size: 11px; font-weight: 700; white-space: nowrap; }
 .ui-toast button { width: 36px; height: 36px; flex: none; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .16); color: inherit; font-size: 18px; cursor: pointer; }
 .ui-toast.is-leaving { opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; }
 @keyframes ui-toast-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

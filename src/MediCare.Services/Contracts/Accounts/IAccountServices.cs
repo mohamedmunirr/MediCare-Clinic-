@@ -35,7 +35,15 @@ public interface INotificationService
 }
 
 // Defined here by Malak, implemented by the SignalR hub (Mohamed).
-public interface IRealtimeNotifier { Task PushAsync(string userId, string title, string body, CancellationToken ct = default); }
+public interface IRealtimeNotifier
+{
+    Task PushAsync(string userId, string title, string body, CancellationToken ct = default);
+
+    // Keeps the notification link so clicking the live toast can open its destination. Existing implementers
+    // only need the four-argument method above; the default forwards to it.
+    Task PushAsync(string userId, string title, string body, string? link, CancellationToken ct = default) =>
+        PushAsync(userId, title, body, ct);
+}
 public interface ISmsSender { Task SendAsync(string userId, string message, CancellationToken ct = default); }
 public interface IEmailSender { Task SendAsync(string userId, string subject, string body, CancellationToken ct = default); }
 
@@ -45,4 +53,14 @@ public interface INotificationFactory
 {
     NotificationRequest ForAppointment(NotificationType type, AppointmentDto appointment, string recipientUserId);
     NotificationRequest ForPrescription(PrescriptionDto prescription, string recipientUserId);
+    NotificationRequest ForConsultationWaiting(NotificationType type, AppointmentDto appointment, string recipientUserId);
+}
+
+/// <summary>
+/// Notifies the other participant when someone joins an online video consultation close to its scheduled time.
+/// Implementations must never throw: a notification failure must not block joining the call.
+/// </summary>
+public interface IConsultationJoinNotifier
+{
+    Task NotifyPeerAsync(AppointmentDto appointment, string joinerRole, CancellationToken ct = default);
 }

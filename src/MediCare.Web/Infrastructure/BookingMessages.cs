@@ -5,6 +5,10 @@ namespace MediCare.Web.Infrastructure;
 // One place that turns service error codes into messages for patients.
 public static class BookingMessages
 {
+    // Services may supply a more specific message (for example about the chosen mode or payment method).
+    public static string For(ServiceResult result) =>
+        string.IsNullOrWhiteSpace(result.Message) ? For(result.ErrorCode) : result.Message!;
+
     public static string For(string? code) => code switch
     {
         ErrorCodes.SlotTaken => "Sorry, that time was just booked. Please pick another slot.",

@@ -131,7 +131,6 @@ public class SmokeTests : IClassFixture<MediCareWebFactory>
     }
 
     [Theory]
-    [InlineData("/Dashboard/Admin")]
     [InlineData("/Admin/Overview")]
     [InlineData("/Admin/Doctors")]
     [InlineData("/Admin/Patients")]
@@ -165,6 +164,23 @@ public class SmokeTests : IClassFixture<MediCareWebFactory>
         Assert.Contains("Prescriptions", html);
         Assert.Contains("Documents", html);
         Assert.Contains("Read-only", html);
+    }
+
+    [Fact]
+    public async Task Removed_admin_dashboard_returns_404_and_dashboard_root_redirects_to_admin_overview()
+    {
+        using var client = _factory.CreateHttpsClient(allowAutoRedirect: false);
+        client.As(Roles.Admin, "dev-admin");
+
+        var removed = await client.GetAsync("/Dashboard/Admin");
+        Assert.Equal(HttpStatusCode.NotFound, removed.StatusCode);
+
+        var root = await client.GetAsync("/Dashboard");
+        Assert.Equal(HttpStatusCode.Redirect, root.StatusCode);
+        var location = root.Headers.Location;
+        Assert.NotNull(location);
+        var redirectPath = location!.IsAbsoluteUri ? location.AbsolutePath : location.OriginalString;
+        Assert.Equal("/Admin/Overview", redirectPath);
     }
 
     [Fact]

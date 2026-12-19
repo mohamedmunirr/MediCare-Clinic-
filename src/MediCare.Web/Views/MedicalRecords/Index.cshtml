@@ -203,6 +203,7 @@
             <p class="dp-head__sub">Clinical history and visit records for @Model.PatientName</p>
         </div>
         <div class="dp-actions">
+            <a asp-controller="DoctorPrescriptions" asp-action="Create" asp-route-patientId="@Model.PatientId" class="btn dark">+ Create prescription</a>
             <a asp-controller="MyPatients" asp-action="Index" class="btn soft">← Back to My Patients</a>
         </div>
     </div>

@@ -58,7 +58,7 @@ public sealed class NotificationsController : Controller
         if (User.IsInRole(MediCare.Services.Contracts.Common.Roles.Doctor))
             return RedirectToAction("Doctor", "Dashboard");
         if (User.IsInRole(MediCare.Services.Contracts.Common.Roles.Admin))
-            return RedirectToAction("Admin", "Dashboard");
+            return RedirectToAction("Index", "AdminOverview");
         return RedirectToAction("Index", "Dashboard");
     }
 

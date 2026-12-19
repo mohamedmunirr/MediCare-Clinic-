@@ -1,78 +1,202 @@
-@using MediCare.Web.Infrastructure
+@using System.Globalization
 @model DoctorDashboardViewModel
-@inject MediCare.Services.Contracts.Common.IClinicClock Clock
 @{
     ViewData["Title"] = "Doctor Dashboard";
+    var up = Model.UpNext;
+    var requestsCount = Model.PendingRequests.Count;
 }
-<div class="dashboard-header">
-    <div class="d-flex align-items-center gap-3">
-        <span class="doc-arch" aria-hidden="true" style="overflow: hidden; flex-shrink: 0;">
-            @if (!string.IsNullOrWhiteSpace(Model.Profile.ImageUrl))
+
+<section id="p-day">
+    <div class="dhead">
+        <div>
+            <div class="eyebrow">@Model.DateLabel</div>
+            <h1>@Model.Greeting, Dr. @(Model.DoctorSurname).</h1>
+        </div>
+        <div class="xa">
+            <span class="dhead-meta">@Model.SpecialtyCity</span>
+            <a class="btn out sm" asp-controller="Dashboard" asp-action="EditDoctorProfile">Edit profile</a>
+        </div>
+    </div>
+
+    <div class="kgrid">
+        <div class="kpi k0">
+            <small>Pending requests</small>
+            <b id="reqn" data-n="@Model.PendingRequestCount">@Model.PendingRequestCount</b>
+        </div>
+        <div class="kpi k1">
+            <small>Total patients</small>
+            <b data-n="@Model.TotalPatientCount">@Model.TotalPatientCount</b>
+        </div>
+        <div class="kpi k2">
+            <small>Avg. visit time</small>
+            <b data-n="@Model.AvgVisitMinutes" data-s=" min">@Model.AvgVisitMinutes min</b>
+        </div>
+        <div class="kpi k3">
+            <small>Visits this week</small>
+            <b data-n="@Model.VisitsThisWeek">@Model.VisitsThisWeek</b>
+        </div>
+    </div>
+
+    <div class="dgrid2">
+        <section class="card" aria-labelledby="up-next-heading">
+            @if (up is not null)
             {
-                <img src="@Model.Profile.ImageUrl" alt="@Model.Profile.FullName" style="width: 100%; height: 100%; object-fit: cover; display: block;" />
+                <div class="eyebrow">Up next · @up.TimeLabel</div>
+                <div class="dpt">
+                    <div class="pt"><b>@up.Initials</b></div>
+                    <div>
+                        <h2 id="up-next-heading">@up.PatientName</h2>
+                        <small class="muted">@up.Subtitle</small>
+                        <div class="vit">
+                            <div><small>Blood type</small><b>@up.BloodType</b></div>
+                            <div><small>Allergy</small><b>@up.Allergy</b></div>
+                            <div><small>Phone</small><b>@up.Phone</b></div>
+                        </div>
+                        <div class="appt-tags">
+                            <span class="mode-tag @(up.IsOnline ? "is-online" : "")">@up.ModeLabel</span>
+                            <span class="mode-tag">@up.WhenLabel</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="perf2"></div>
+                <div class="eyebrow">Reason for visit</div>
+                <p class="up-reason">@up.Reason</p>
+                <small class="muted">@up.LastVisitLabel</small>
+                <div class="actions">
+                    @if (up.CanJoin)
+                    {
+                        <a class="btn blue" href="/Consultations/Room/@up.AppointmentId">Join video call</a>
+                    }
+                    @if (up.CanStart)
+                    {
+                        <form method="post" asp-controller="Dashboard" asp-action="StartVisit">
+                            <input type="hidden" name="id" value="@up.AppointmentId" />
+                            <button type="submit" class="btn dark">Start visit</button>
+                        </form>
+                    }
+                    <a class="btn out" href="/MedicalRecords/Index?patientId=@up.PatientId">Open record</a>
+                </div>
+                @if (!up.CanStart)
+                {
+                    <p class="up-hint muted">Confirm this appointment request below before starting the visit.</p>
+                }
             }
             else
             {
-                <span>@Model.Profile.FullName.Initials()</span>
+                <div class="eyebrow">Up next</div>
+                <h2 id="up-next-heading">No upcoming visits</h2>
+                <p class="muted">New confirmed or pending appointments will appear here.</p>
             }
-        </span>
-        <div>
-            <span class="eyebrow">DOCTOR PORTAL</span>
-            <h1>Welcome, @Model.Profile.FullName</h1>
-            <p class="muted">Your doctor dashboard and professional information.</p>
-            <a asp-controller="Dashboard" asp-action="EditDoctorProfile" class="btn soft sm mt-2">Edit Profile</a>
-        </div>
-    </div>
-    <span class="ui-status ui-status--active">@Model.Profile.Status</span>
-</div>
-<div class="kgrid mb-4">
-    <div class="kpi k0"><small>Appointments</small><b>@Model.Appointments.Count</b></div>
-    <div class="kpi k1"><small>Consultation fee</small><b>@Model.Profile.Fee.ToString("0") EGP</b></div>
-    <div class="kpi k2"><small>Appointment duration</small><b>@Model.Profile.SlotMinutes min</b></div>
-</div>
-<div class="dashboard-grid">
-    <section class="card">
-        <div class="section-heading"><div><span class="page-eyebrow">REGISTRATION DETAILS</span><h2>Your doctor profile</h2></div><span class="pill">Fake account</span></div>
-        <div class="profile-facts">
-            <div><span>Full name</span><strong>@Model.Profile.FullName</strong></div>
-            <div><span>Email</span><strong>@(Model.Email ?? "Not provided")</strong></div>
-            <div><span>Phone</span><strong>@(Model.Phone ?? "Not provided")</strong></div>
-            <div><span>Specialization</span><strong>@Model.Profile.Specialty</strong></div>
-            <div><span>City</span><strong>@Model.Profile.City</strong></div>
-            <div><span>Consultation fee</span><strong>@Model.Profile.Fee.ToString("0.##") EGP</strong></div>
-            <div><span>Medical license</span><strong>@(Model.LicenseNumber ?? "Not provided")</strong></div>
-            <div><span>Hospital / Clinic</span><strong>@(Model.Profile.Hospital ?? "Not provided")</strong></div>
-            <div><span>Experience</span><strong>@(Model.Profile.YearsExperience?.ToString() ?? "Not provided") years</strong></div>
-        </div>
-        <div class="subsection"><h3>About</h3><p>@(Model.Profile.Bio ?? "No bio has been added yet.")</p></div>
-    </section>
-    <section class="card">
-        <div class="section-heading"><div><span class="page-eyebrow">YOUR SCHEDULE</span><h2>Working hours</h2></div><span class="pill">@Model.Schedule.SlotMinutes min slots</span></div>
-        @foreach (var day in Model.Schedule.Weekly)
-        {
-            <div class="hours-row"><span>@day.Day</span><strong>@(day.IsOff ? "Closed" : day.From.ToString(@"hh\:mm") + " – " + day.To.ToString(@"hh\:mm"))</strong></div>
-        }
-    </section>
-</div>
-<section class="card dashboard-section">
-    <div class="section-heading"><div><span class="page-eyebrow">SCHEDULE</span><h2>Appointments</h2></div><span class="pill">@Model.Appointments.Count total</span></div>
-    @if (Model.Appointments.Count == 0)
-    {
-        <p class="muted">No demo appointments found.</p>
-    }
-    else
-    {
-        <div class="table-wrap">
-            <table>
-                <thead><tr><th>Patient</th><th>Date</th><th>Reason</th><th>Status</th></tr></thead>
-                <tbody>
-                    @foreach (var appointment in Model.Appointments)
+        </section>
+
+        <section class="card" aria-labelledby="today-schedule-heading">
+            <h3 id="today-schedule-heading" class="card-title">Schedule · @Model.TodayLabel</h3>
+            <div class="list">
+                @if (Model.TodaySchedule.Count == 0)
+                {
+                    <div class="it">
+                        <div>
+                            <b>No appointments scheduled today.</b>
+                            <small>Your upcoming visits are listed in your schedule.</small>
+                        </div>
+                        <div class="sp">
+                            <a class="btn out sm" asp-controller="Schedule" asp-action="Index">Open schedule</a>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    @foreach (var item in Model.TodaySchedule)
                     {
-                        <tr><td>@appointment.PatientName</td><td>@Clock.ToClinicTime(appointment.StartUtc).ToString("dd MMM yyyy, HH:mm")</td><td>@(appointment.Reason ?? "Consultation")</td><td><span class="status-chip">@appointment.Status</span></td></tr>
+                        <div class="it @(item.IsNow ? "now" : "")">
+                            <div>
+                                <small>@item.TimeRange</small>
+                                <b>@item.PatientName</b>
+                                <small>@item.Details</small>
+                            </div>
+                            @if (item.CanJoin)
+                            {
+                                <div class="sp">
+                                    <a class="btn out sm" href="/Consultations/Room/@item.AppointmentId">Join video call</a>
+                                </div>
+                            }
+                        </div>
                     }
-                </tbody>
-            </table>
-        </div>
-    }
+                }
+            </div>
+        </section>
+    </div>
+
+    <div class="dgrid2">
+        <section class="card" aria-labelledby="requests-heading">
+            <div class="row-head">
+                <h3 id="requests-heading" class="card-title">Appointment requests</h3>
+                <span class="badge @(requestsCount > 0 ? "b-x" : "b-c")" id="rb">@(requestsCount > 0 ? $"{requestsCount} new" : "All clear")</span>
+            </div>
+            <div class="list" id="reqs">
+                @if (Model.PendingRequests.Count == 0)
+                {
+                    <div class="it">
+                        <div>
+                            <b>No appointment requests waiting</b>
+                            <small>All clear — new requests will appear here.</small>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    @for (var i = 0; i < Model.PendingRequests.Count; i++)
+                    {
+                        var req = Model.PendingRequests[i];
+                        <div class="it rq">
+                            <span class="pa a@(i % 3)" aria-hidden="true">@req.Initials</span>
+                            <div>
+                                <b>@req.PatientName</b>
+                                <small>@req.Details</small>
+                            </div>
+                            <div class="sp">
+                                @if (req.CanJoin)
+                                {
+                                    <a class="btn out sm" href="/Consultations/Room/@req.AppointmentId">Join video call</a>
+                                }
+                                <form method="post" asp-controller="Dashboard" asp-action="RejectAppointment">
+                                    <input type="hidden" name="id" value="@req.AppointmentId" />
+                                    <input type="hidden" name="reason" value="Doctor unavailable at this time" />
+                                    <button type="submit" class="no"
+                                            data-ui-confirm="Reject this appointment request? The patient will be notified."
+                                            data-ui-confirm-title="Reject request"
+                                            data-ui-confirm-ok="Reject"
+                                            data-ui-confirm-tone="danger">Reject</button>
+                                </form>
+                                <form method="post" asp-controller="Dashboard" asp-action="ConfirmAppointment">
+                                    <input type="hidden" name="id" value="@req.AppointmentId" />
+                                    <button type="submit" class="btn dark sm">Confirm</button>
+                                </form>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </section>
+
+        <section class="card" aria-labelledby="visits-chart-heading">
+            <h3 id="visits-chart-heading" class="card-title">Visits by day</h3>
+            <div class="vb" role="img" aria-label="Visits by day this week">
+                @foreach (var day in Model.VisitsByDay)
+                {
+                    var cls = string.Join(" ", new[] { day.IsToday ? "cur" : "", day.IsOff ? "off" : "" }.Where(x => x.Length > 0));
+                    var valueLabel = day.IsOff ? "Off" : day.Count > 0 ? day.Count.ToString(CultureInfo.InvariantCulture) : "";
+                    <div class="@cls" title="@day.Label: @day.Count visit@(day.Count == 1 ? "" : "s")">
+                        <span class="vb-val">@valueLabel</span>
+                        <i data-h="@day.HeightPercent" style="height:@day.HeightPercent%"></i>
+                        <span>@day.Label</span>
+                    </div>
+                }
+            </div>
+        </section>
+    </div>
 </section>
-<div class="notice">This is a temporary dashboard. Changes are stored in memory only and are not connected to the final Identity or database implementation.</div>
+
+@section Scripts {
+    <script src="~/js/doctor-dashboard.js" asp-append-version="true" defer></script>
+}

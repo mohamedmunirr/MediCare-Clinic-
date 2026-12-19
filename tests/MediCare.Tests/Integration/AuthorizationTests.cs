@@ -14,7 +14,6 @@ public class AuthorizationTests : IClassFixture<MediCareWebFactory>
     [Theory]
     [InlineData("/Dashboard")]
     [InlineData("/Dashboard/Doctor")]
-    [InlineData("/Dashboard/Admin")]
     [InlineData("/MyCare")]
     [InlineData("/Prescriptions")]
     [InlineData("/Prescriptions/1")]
@@ -85,8 +84,6 @@ public class AuthorizationTests : IClassFixture<MediCareWebFactory>
     }
 
     [Theory]
-    [InlineData(Roles.Patient, "pat-user-1", "/Dashboard/Admin")]
-    [InlineData(Roles.Doctor, "doc-user-1", "/Dashboard/Admin")]
     [InlineData(Roles.Patient, "pat-user-1", "/Admin/Overview")]
     [InlineData(Roles.Doctor, "doc-user-1", "/Admin/Overview")]
     [InlineData(Roles.Patient, "pat-user-1", "/Admin/Doctors")]

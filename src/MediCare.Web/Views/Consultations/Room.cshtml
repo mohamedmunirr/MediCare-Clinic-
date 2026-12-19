@@ -1,0 +1,168 @@
+@model VideoRoomViewModel
+@{
+    ViewData["Title"] = "Video consultation";
+    var initials = string.Concat(Model.OtherName.Replace("Dr. ", "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(s => s[0])).PadRight(2, '?')[..2].ToUpperInvariant();
+}
+<div class="call-shell" data-video-room
+     data-appointment-id="@Model.AppointmentId"
+     data-self-role="@Model.SelfRole"
+     data-other-name="@Model.OtherName"
+     data-back-url="@Model.BackUrl"
+     data-hub-url="@Url.Content("~/hubs/video")">
+
+    <div class="bk-head">
+        <a class="back" href="@Model.BackUrl">← @(Model.SelfRole == Roles.Doctor ? "Doctor dashboard" : "My appointments")</a>
+        <div class="eyebrow">Online video consultation · @Model.BookingReference</div>
+    </div>
+
+    <div class="call-head">
+        <div>
+            <h1>Consultation with @Model.OtherName</h1>
+            <p class="muted">@Model.LocalTime (Cairo time) · You are joining as @Model.SelfRole.ToLowerInvariant()</p>
+        </div>
+        <span class="call-status" id="call-status" role="status" aria-live="polite">Preparing call…</span>
+    </div>
+
+    <div class="call-warning" id="call-warning" role="alert" hidden></div>
+
+    <div class="call-room" id="call-room">
+        <div class="call-stage" id="call-stage">
+            <div class="call-remote-area" id="remote-area">
+                <div class="call-empty" id="remote-empty">
+                    <div class="call-empty-avatar" aria-hidden="true">@initials</div>
+                    <b id="call-empty-title">@(Model.SelfRole == Roles.Patient ? "You are in the waiting room" : $"Waiting for {Model.OtherName} to join…")</b>
+                    <small class="muted" id="call-empty-text">@(Model.SelfRole == Roles.Patient ? "The doctor will admit you to the video consultation when ready. Keep this page open." : "When the patient enters the waiting room, admit them to start the call.")</small>
+                </div>
+                <div class="call-remote-grid" id="remote-grid" aria-label="Remote participant videos"></div>
+            </div>
+
+            @if (Model.SelfRole == Roles.Doctor)
+            {
+                <aside class="call-waiting" id="waiting-room" aria-labelledby="waiting-title">
+                    <div class="call-waiting-head">
+                        <div class="eyebrow">Waiting room</div>
+                        <h2 id="waiting-title">Patients waiting <span class="call-waiting-count" id="waiting-count">0</span></h2>
+                    </div>
+                    <p class="call-waiting-empty" id="waiting-empty">No one is waiting right now. Patients who join will appear here for you to admit.</p>
+                    <ul class="call-waiting-list" id="waiting-list" aria-live="polite"></ul>
+                </aside>
+            }
+
+            <div class="call-local" id="local-tile">
+                <video id="local-video" class="call-local-video" autoplay playsinline muted hidden></video>
+                <div class="call-local-placeholder" id="local-placeholder">
+                    <b>@Model.SelfName</b>
+                    <small class="muted">Your camera preview</small>
+                </div>
+                <span class="call-label me">You · @Model.SelfRole</span>
+            </div>
+        </div>
+
+        <div class="call-controls" role="group" aria-label="Call controls">
+            <button type="button" class="btn soft call-btn" id="btn-mic" aria-pressed="true">Mute microphone</button>
+            <button type="button" class="btn soft call-btn" id="btn-cam" aria-pressed="true">Turn camera off</button>
+            <button type="button" class="btn soft call-btn" id="btn-fullscreen" aria-pressed="false" title="Show the video call in full screen">Full screen</button>
+            @if (Model.SelfRole == Roles.Doctor && Model.PatientId > 0)
+            {
+                <button type="button" class="btn blue call-btn" id="btn-prescribe" aria-controls="rx-panel" aria-expanded="false">Write prescription</button>
+            }
+            <a class="btn danger call-btn" id="btn-leave" href="@Model.BackUrl">Leave call</a>
+        </div>
+
+        @if (Model.SelfRole == Roles.Doctor && Model.PatientId > 0)
+        {
+            <div class="call-rx-backdrop" id="rx-backdrop" hidden></div>
+            <aside class="call-rx" id="rx-panel" aria-labelledby="rx-panel-title" hidden>
+                <div class="call-rx-head">
+                    <div>
+                        <div class="eyebrow">Online consultation</div>
+                        <h2 id="rx-panel-title">Prescription</h2>
+                    </div>
+                    <button type="button" class="call-rx-close" id="rx-close" aria-label="Close prescription panel">&times;</button>
+                </div>
+                <p class="muted call-rx-sub">Write a prescription for @Model.OtherName without leaving the video consultation. The call stays connected while you save.</p>
+
+                <div class="call-rx-success" id="rx-success" role="status" aria-live="polite" hidden>
+                    <b id="rx-success-title">Prescription saved</b>
+                    <p id="rx-success-message"></p>
+                    <div class="call-rx-success-actions">
+                        <a class="btn dark sm" id="rx-details-link" href="#" target="_blank" rel="noopener">View / print</a>
+                        <button type="button" class="btn soft sm" id="rx-another">Write another</button>
+                    </div>
+                </div>
+
+                <form id="rx-form" class="call-rx-form" asp-controller="DoctorPrescriptions" asp-action="Create" asp-route-patientId="@Model.PatientId" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="MedicalRecordId" value="" />
+                    <div class="call-rx-error" id="rx-errors" role="alert" hidden></div>
+
+                    <div class="call-rx-grid">
+                        <div>
+                            <label class="lbl" for="rx-valid-days">Validity (days)</label>
+                            <input class="inp" id="rx-valid-days" name="ValidDays" type="number" min="1" max="365" value="30" required />
+                        </div>
+                        <div>
+                            <label class="lbl" for="rx-diagnosis">Diagnosis</label>
+                            <input class="inp" id="rx-diagnosis" name="Diagnosis" maxlength="500" placeholder="Optional (General prescription)" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="lbl" for="rx-notes">Notes &amp; instructions</label>
+                        <textarea class="inp" id="rx-notes" name="Notes" maxlength="1000" rows="2" placeholder="Take after meals..."></textarea>
+                    </div>
+
+                    <div class="call-rx-med-head">
+                        <div>
+                            <b>Medications</b>
+                            <small class="muted">Add at least one medication.</small>
+                        </div>
+                        <button type="button" class="btn soft sm" id="rx-add-med">+ Add medication</button>
+                    </div>
+
+                    <div id="rx-med-list">
+                        <div class="call-rx-med" data-rx-med>
+                            <div class="call-rx-med-head">
+                                <span class="eyebrow" data-rx-med-title>Medication #1</span>
+                                <button type="button" class="call-rx-remove" data-rx-remove hidden>Remove</button>
+                            </div>
+                            <div class="call-rx-grid">
+                                <div>
+                                    <label class="lbl" for="rx-med-0-name">Medication</label>
+                                    <input class="inp" id="rx-med-0-name" name="Items[0].Medication" placeholder="e.g. Atorvastatin" required />
+                                </div>
+                                <div>
+                                    <label class="lbl" for="rx-med-0-dosage">Dosage</label>
+                                    <input class="inp" id="rx-med-0-dosage" name="Items[0].Dosage" placeholder="e.g. 20 mg" required />
+                                </div>
+                                <div>
+                                    <label class="lbl" for="rx-med-0-freq">Frequency</label>
+                                    <input class="inp" id="rx-med-0-freq" name="Items[0].Frequency" placeholder="e.g. Once daily" required />
+                                </div>
+                                <div>
+                                    <label class="lbl" for="rx-med-0-days">Duration (days)</label>
+                                    <input class="inp" id="rx-med-0-days" name="Items[0].DurationDays" type="number" min="1" max="365" value="7" required />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="call-rx-actions">
+                        <button type="submit" class="btn dark" id="rx-save">Save prescription</button>
+                        <button type="button" class="btn soft" id="rx-cancel">Close</button>
+                    </div>
+                </form>
+            </aside>
+        }
+    </div>
+
+    <p class="call-note muted">
+        Audio and video travel directly between the two participants. Your browser may ask for camera and microphone permission.
+        If a camera is not available you can still join to watch and listen.
+    </p>
+</div>
+
+@section Scripts {
+    <script src="~/js/video-call.js" asp-append-version="true"></script>
+    <script src="~/js/consultation-prescription.js" asp-append-version="true"></script>
+}

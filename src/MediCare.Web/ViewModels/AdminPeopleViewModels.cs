@@ -11,7 +11,11 @@ public record AdminPatientsViewModel(PagedResult<AdminPatientRow> Result, AdminP
     public PagerModel Pager => new(Result.Page, Result.PageSize, Result.Total);
 }
 
-public record AdminAppointmentsViewModel(PagedResult<AppointmentDto> Result, AppointmentStatus? Status, DateOnly? From, DateOnly? To, string? Search)
+public record AdminAppointmentsViewModel(PagedResult<AppointmentDto> Result, AppointmentStatus? Status, DateOnly? From, DateOnly? To, string? Search,
+    IReadOnlyDictionary<int, PaymentDto>? Payments = null)
 {
     public PagerModel Pager => new(Result.Page, Result.PageSize, Result.Total);
+
+    public PaymentDto? PaymentFor(int appointmentId) =>
+        Payments is not null && Payments.TryGetValue(appointmentId, out var payment) ? payment : null;
 }

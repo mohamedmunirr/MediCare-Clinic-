@@ -4,10 +4,10 @@
     var s = Model.Settings;
     var toggles = new (string Name, string Label, string Hint, bool On)[]
     {
-        (nameof(s.SmsEnabled), "SMS reminders", "Sent through Twilio", s.SmsEnabled),
-        (nameof(s.EmailEnabled), "Email notifications", "Sent through SendGrid", s.EmailEnabled),
-        (nameof(s.ApproveDoctorsManually), "Approve new doctors manually", "Hidden until reviewed", s.ApproveDoctorsManually),
-        (nameof(s.AllowDarkMode), "Allow dark mode", "Show the theme toggle to users", s.AllowDarkMode),
+        (nameof(s.SmsEnabled), "SMS notifications", "Global switch: when off, no SMS is sent to any patient", s.SmsEnabled),
+        (nameof(s.EmailEnabled), "Email notifications", "Global switch: when off, no email is sent to any patient", s.EmailEnabled),
+        (nameof(s.ApproveDoctorsManually), "Approve new doctors manually", "When off, new doctor registrations are approved automatically and can sign in immediately", s.ApproveDoctorsManually),
+        (nameof(s.AllowDarkMode), "Allow dark mode", "When off, the site stays light and the theme toggle is hidden", s.AllowDarkMode),
     };
 }
 <div class="dhead">
@@ -52,16 +52,20 @@
 
     <form class="card" method="post" asp-action="Save" enctype="multipart/form-data" style="align-self:start">
         <h3>Clinic settings</h3>
+        <p class="muted" style="margin-top:-6px">These settings apply to the whole clinic and take effect immediately after saving.</p>
         <label class="lbl" for="ClinicName">Clinic name</label>
         <input class="inp" id="ClinicName" name="ClinicName" value="@s.ClinicName" required maxlength="150" />
+        <small class="muted" style="display:block;margin-top:4px">Shown in the browser title and the header of every page.</small>
         <div class="two">
             <div>
                 <label class="lbl" for="DefaultSlotMinutes">Default slot (minutes)</label>
                 <input class="inp" id="DefaultSlotMinutes" name="DefaultSlotMinutes" type="number" min="5" max="240" value="@s.DefaultSlotMinutes" required />
+                <small class="muted" style="display:block;margin-top:4px">Used for the schedule of newly registered doctors.</small>
             </div>
             <div>
                 <label class="lbl" for="ReminderHours">Reminder (hours before)</label>
                 <input class="inp" id="ReminderHours" name="ReminderHours" type="number" min="1" max="168" value="@s.ReminderHours" required />
+                <small class="muted" style="display:block;margin-top:4px">How far ahead the appointment reminder is sent.</small>
             </div>
         </div>
         <h3 style="margin-top:20px">Home page images</h3>

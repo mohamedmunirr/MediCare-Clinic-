@@ -84,8 +84,14 @@ public class Prescription
 {
     public int Id { get; set; }
     public string Number { get; set; } = "";
-    public int MedicalRecordId { get; set; }
-    public MedicalRecord MedicalRecord { get; set; } = null!;
+    // Optional: a prescription can be issued directly for a patient without a visit record.
+    public int? MedicalRecordId { get; set; }
+    public MedicalRecord? MedicalRecord { get; set; }
+    public int DoctorId { get; set; }
+    public DoctorProfile Doctor { get; set; } = null!;
+    public int PatientId { get; set; }
+    public PatientProfile Patient { get; set; } = null!;
+    public string? Diagnosis { get; set; }
     public DateTime IssuedAtUtc { get; set; } = DateTime.UtcNow;
     public int ValidDays { get; set; } = 30;
     public string? Notes { get; set; }

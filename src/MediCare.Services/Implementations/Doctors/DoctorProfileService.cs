@@ -2,19 +2,25 @@
 using MediCare.Data.Entities;
 using MediCare.Data.Enums;
 using MediCare.Data.Repositories;
+using MediCare.Services.Contracts.Admin;
 using MediCare.Services.Contracts.Common;
 using MediCare.Services.Contracts.Doctors;
 using MediCare.Services.Contracts.Dtos;
+using Microsoft.Extensions.Logging;
 
 namespace MediCare.Services.Implementations.Doctors;
 
 public class DoctorProfileService : IDoctorProfileService
 {
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IClinicSettingsService? _settings;
+    private readonly ILogger<DoctorProfileService>? _log;
 
-    public DoctorProfileService(IUnitOfWork unitOfWork)
+    public DoctorProfileService(IUnitOfWork unitOfWork, IClinicSettingsService? settings = null, ILogger<DoctorProfileService>? log = null)
     {
         _unitOfWork = unitOfWork;
+        _settings = settings;
+        _log = log;
     }
 
     public async Task<ServiceResult<int>> CreatePendingAsync(
@@ -40,6 +46,16 @@ public class DoctorProfileService : IDoctorProfileService
         if (specialization is null)
             return ServiceResult<int>.Fail(ErrorCodes.NotFound);
 
+        var slotMinutes = 30;
+        if (_settings is not null)
+        {
+            try { slotMinutes = (await _settings.GetAsync(ct)).DefaultSlotMinutes; }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _log?.LogWarning(ex, "Clinic settings could not be read; using the 30 minute default slot.");
+            }
+        }
+
         var doctor = new DoctorProfile
         {
             UserId = request.UserId,
@@ -47,6 +63,7 @@ public class DoctorProfileService : IDoctorProfileService
             Hospital = request.Hospital,
             Bio = request.Bio,
             ConsultationFee = request.Fee,
+            SlotMinutes = slotMinutes,
             LicenseNumber = request.LicenseNumber,
             Status = DoctorStatus.Pending
         };
@@ -108,6 +125,21 @@ public class DoctorProfileService : IDoctorProfileService
             return ServiceResult<DoctorProfileDto>.Fail(ErrorCodes.NotFound);
 
         return ServiceResult<DoctorProfileDto>.Ok(MapToDto(doctor));
+    }
+
+    public async Task<ServiceResult<AdminDoctorDetailDto>> GetForAdminAsync(
+        int doctorId,
+        CancellationToken ct = default)
+    {
+        var doctor = await _unitOfWork.Doctors.GetWithDetailsAsync(doctorId, ct);
+        if (doctor is null)
+            return ServiceResult<AdminDoctorDetailDto>.Fail(ErrorCodes.NotFound);
+
+        return ServiceResult<AdminDoctorDetailDto>.Ok(new AdminDoctorDetailDto(
+            MapToDto(doctor),
+            doctor.User?.Email,
+            doctor.User?.PhoneNumber,
+            doctor.LicenseNumber));
     }
 
     public async Task<ServiceResult<DoctorProfileDto>> GetByUserIdAsync(

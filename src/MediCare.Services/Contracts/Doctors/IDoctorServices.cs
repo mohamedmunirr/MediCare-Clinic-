@@ -11,6 +11,7 @@ public interface IDoctorProfileService
     Task<ServiceResult> SetStatusAsync(int doctorId, DoctorStatus status, CancellationToken ct = default);   // Natalie calls this
     Task<bool> IsApprovedAsync(string userId, CancellationToken ct = default);                              // Malak calls this at login
     Task<ServiceResult<DoctorProfileDto>> GetAsync(int doctorId, CancellationToken ct = default);
+    Task<ServiceResult<AdminDoctorDetailDto>> GetForAdminAsync(int doctorId, CancellationToken ct = default);
     Task<ServiceResult<DoctorProfileDto>> GetByUserIdAsync(string userId, CancellationToken ct = default);
     Task<ServiceResult> UpdateAsync(int doctorId, UpdateDoctorProfileRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<DoctorProfileDto>> ListForAdminAsync(DoctorStatus? status = null, string? search = null, CancellationToken ct = default);

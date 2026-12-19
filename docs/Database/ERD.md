@@ -1,6 +1,6 @@
 # Entity Relationship Diagram (ERD)
 
-Owner: Ashraf. Generated from the `InitialCreate` migration as applied to SQL Server (checked 6 Dec 2026).
+Owner: Ashraf. Generated from the `InitialCreate` migration as applied to SQL Server, updated for `AllowStandalonePrescriptions` (checked 18 Dec 2026).
 The ASP.NET Identity tables other than `AspNetUsers` and `AspNetRoles` (claims, logins, tokens) are left out to keep it readable.
 
 GitHub renders the diagram below. Elsewhere, paste it into <https://mermaid.live>.
@@ -27,7 +27,9 @@ erDiagram
     PatientProfiles ||--o{ MedicalRecords : "owns"
     DoctorProfiles ||--o{ MedicalRecords : "writes"
     MedicalRecords ||--o{ MedicalDocuments : "attaches"
-    MedicalRecords ||--o| Prescriptions : "issues"
+    DoctorProfiles ||--o{ Prescriptions : "signs"
+    PatientProfiles ||--o{ Prescriptions : "receives"
+    MedicalRecords ||--o| Prescriptions : "may issue"
     Prescriptions ||--|{ PrescriptionItems : "lists"
 
     AspNetUsers {
@@ -141,10 +143,13 @@ erDiagram
     Prescriptions {
         int Id PK
         nvarchar(20) Number UK
-        int MedicalRecordId FK, UK
+        int MedicalRecordId FK, UK "nullable; filtered unique index"
+        int DoctorId FK
+        int PatientId FK
+        nvarchar(500) Diagnosis
         datetime2 IssuedAtUtc
         int ValidDays
-        nvarchar Notes
+        nvarchar(2000) Notes
     }
     PrescriptionItems {
         int Id PK
@@ -194,6 +199,7 @@ erDiagram
 | Doctor / Patient to Appointment | 1 to many | A doctor cannot hold two active appointments at the same start (filtered unique index). |
 | Appointment to Payment | 1 to many | A consultation fee payment, plus a refund row if one is ever needed. |
 | Appointment to MedicalRecord | 1 to 0..1 | A record belongs to exactly one visit (unique `AppointmentId`). |
-| MedicalRecord to Prescription | 1 to 0..1 | At most one prescription per visit (unique `MedicalRecordId`). |
+| MedicalRecord to Prescription | 1 to 0..1 | At most one prescription per visit (unique filtered `MedicalRecordId`). A prescription may instead have no visit record (`MedicalRecordId` null). |
+| Doctor / Patient to Prescription | 1 to many | Every prescription stores its issuing doctor and receiving patient directly, including standalone prescriptions with no visit record. |
 | MedicalRecord to MedicalDocument | 1 to many | Uploaded test results, X-rays and other files. |
 | User to Notification | 1 to many | In-app inbox. |

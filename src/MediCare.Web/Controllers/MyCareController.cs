@@ -204,8 +204,9 @@ public class MyCareController : Controller
         }
     }
 
+    // Keep an ongoing visit in "Upcoming" until it ends so its Join now action stays reachable during the slot.
     private static bool IsUpcoming(AppointmentDto appointment, DateTime utcNow) =>
-        appointment.StartUtc >= utcNow &&
+        appointment.EndUtc > utcNow &&
         appointment.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed;
 
     private static string NormalizeScope(string? scope) => scope?.Trim().ToLowerInvariant() switch

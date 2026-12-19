@@ -40,18 +40,31 @@ public class DemoDataTests
     }
 
     [Fact]
-    public void Generated_history_covers_twelve_months_with_a_rising_trend()
+    public void Past_demo_appointments_are_trimmed_to_three_rows()
     {
         var data = DemoData.Create(Now);
-        var generated = data.Appointments.Where(a => a.Id > 7).ToList();
-        var perMonth = generated.GroupBy(a => new DateTime(a.StartUtc.Year, a.StartUtc.Month, 1)).OrderBy(g => g.Key).Select(g => g.Count()).ToList();
-        Assert.Equal(Enumerable.Range(0, 12).Select(m => 6 + m), perMonth);
-        Assert.All(generated, a => Assert.True(a.DoctorId <= 6, "only approved doctors get appointments"));
-        Assert.All(generated.Where(a => a.StartUtc >= Now.Date), a => Assert.Contains(a.Status, new[] { AppointmentStatus.Pending, AppointmentStatus.Confirmed }));
-        Assert.All(generated.Where(a => a.StartUtc >= Now.Date), a => Assert.NotEqual(6, a.PatientId));
+        var past = data.Appointments.Where(a => a.StartUtc < Now.Date).OrderBy(a => a.Id).ToList();
+        Assert.Equal(new[] { 6, 7, 8 }, past.Select(a => a.Id));
+        Assert.Equal(AppointmentStatus.Completed, past[0].Status);
+        Assert.Equal(AppointmentStatus.Cancelled, past[1].Status);
+        Assert.Equal(AppointmentStatus.Completed, past[2].Status);
+        var extra = past[2];
+        Assert.Equal((1, 1), (extra.DoctorId, extra.PatientId));
+        Assert.Equal(ConsultationMode.InPerson, extra.Mode);
         Assert.All(data.Patients, p =>
             Assert.True(data.Appointments.Count(a => a.PatientId == p.Id && a.StartUtc < Now.Date.AddDays(1)) <= 10,
                 $"Patient {p.Id} has more than 10 past demo appointments"));
+    }
+
+    [Fact]
+    public void Future_demo_appointments_are_the_five_crafted_visits()
+    {
+        var data = DemoData.Create(Now);
+        var future = data.Appointments.Where(a => a.StartUtc >= Now.Date).ToList();
+        Assert.Equal(new[] { 1, 2, 3, 4, 5 }, future.Select(a => a.Id));
+        Assert.All(future, a => Assert.True(a.DoctorId <= 6, "only approved doctors get appointments"));
+        Assert.All(future, a => Assert.Contains(a.Status, new[] { AppointmentStatus.Pending, AppointmentStatus.Confirmed }));
+        Assert.All(future, a => Assert.NotEqual(6, a.PatientId));
     }
 
     [Fact]
@@ -81,7 +94,8 @@ public class DemoDataTests
     [InlineData(AppointmentStatus.Rejected)]
     public void No_payment_for_cancelled_or_rejected(AppointmentStatus status)
     {
-        var appt = DemoData.Create(Now).Appointments.First(a => a.Status == status);
+        var appt = new DemoAppointment(99, 1, 1, Now.AddDays(1), 30, status, AppointmentType.Consultation,
+            "Test", 450m, "Not going ahead");
         Assert.Null(DemoData.PaymentFor(appt));
     }
 }

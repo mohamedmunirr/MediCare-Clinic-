@@ -22,6 +22,10 @@ public record MedicalRecordDto(int Id, int AppointmentId, int DoctorId, int Pati
     string? TreatmentNotes, DateTime CreatedAtUtc, IReadOnlyList<DocumentDto> Documents);
 
 public record PrescriptionItemDto(string Medication, string Dosage, string Frequency, int DurationDays);
-public record CreatePrescriptionRequest(int MedicalRecordId, string? Notes, int ValidDays, IReadOnlyList<PrescriptionItemDto> Items);
-public record PrescriptionDto(int Id, string Number, int MedicalRecordId, DateTime IssuedAtUtc, int ValidDays, string? Notes,
-    string DoctorName, string PatientName, string Diagnosis, IReadOnlyList<PrescriptionItemDto> Items);
+// MedicalRecordId is optional: pass a record id to issue a visit-linked prescription, or omit it and pass
+// PatientId to issue a direct prescription without a visit record.
+public record CreatePrescriptionRequest(int? MedicalRecordId, string? Notes, int ValidDays, IReadOnlyList<PrescriptionItemDto> Items,
+    int? PatientId = null, string? Diagnosis = null);
+public record PrescriptionDto(int Id, string Number, int? MedicalRecordId, DateTime IssuedAtUtc, int ValidDays, string? Notes,
+    string DoctorName, string PatientName, string Diagnosis, IReadOnlyList<PrescriptionItemDto> Items,
+    int? PatientId = null, int? DoctorId = null);

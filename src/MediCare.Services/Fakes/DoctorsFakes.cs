@@ -17,8 +17,9 @@ public class FakeDoctorProfileService : FakeBase, IDoctorProfileService
         {
             var id = _s.NextId++;
             var spec = _s.Specs.FirstOrDefault(x => x.Id == r.SpecializationId)?.Name ?? "General";
-            _s.Doctors.Add(new DoctorProfileDto(id, r.UserId, r.FullName, r.SpecializationId, spec, r.City, r.Hospital, r.Bio, r.Fee, 30, DoctorStatus.Pending, null));
-            _s.Schedules[id] = _s.Schedules[1] with { DoctorId = id };
+            var slotMinutes = _s.Settings.DefaultSlotMinutes;
+            _s.Doctors.Add(new DoctorProfileDto(id, r.UserId, r.FullName, r.SpecializationId, spec, r.City, r.Hospital, r.Bio, r.Fee, slotMinutes, DoctorStatus.Pending, null));
+            _s.Schedules[id] = _s.Schedules[1] with { DoctorId = id, SlotMinutes = slotMinutes };
             _s.RefreshSpecCounts();
             return Ok(id);
         }
@@ -42,6 +43,19 @@ public class FakeDoctorProfileService : FakeBase, IDoctorProfileService
     {
         var d = _s.Doctors.FirstOrDefault(x => x.Id == doctorId);
         return d is null ? Fail<DoctorProfileDto>(ErrorCodes.NotFound) : Ok(d);
+    }
+
+    public Task<ServiceResult<AdminDoctorDetailDto>> GetForAdminAsync(int doctorId, CancellationToken ct = default)
+    {
+        var d = _s.Doctors.FirstOrDefault(x => x.Id == doctorId);
+        if (d is null) return Fail<AdminDoctorDetailDto>(ErrorCodes.NotFound);
+        var account = _s.Accounts.FirstOrDefault(a => a.DoctorId == doctorId);
+        var demo = _s.DemoDoctors.GetValueOrDefault(doctorId);
+        // Seeded demo doctors show the same contact/license as the seeded database; new fake accounts use their own record.
+        return Ok(new AdminDoctorDetailDto(d,
+            demo?.Email ?? account?.Email,
+            demo?.Phone ?? account?.Phone,
+            demo?.LicenseNumber ?? account?.LicenseNumber));
     }
 
     public Task<ServiceResult<DoctorProfileDto>> GetByUserIdAsync(string userId, CancellationToken ct = default)
@@ -168,12 +182,41 @@ public class FakePrescriptionService : FakeBase, IPrescriptionService
 
     public Task<ServiceResult<PrescriptionDto>> CreateAsync(int doctorId, CreatePrescriptionRequest r, CancellationToken ct = default)
     {
-        var rec = _s.Records.FirstOrDefault(x => x.Id == r.MedicalRecordId && x.DoctorId == doctorId);
-        if (rec is null) return Fail<PrescriptionDto>(ErrorCodes.NotFound);
-        if (r.Items.Count == 0) return Fail<PrescriptionDto>(ErrorCodes.Invalid, "Add at least one medication.");
+        if (r.Items is null || r.Items.Count == 0 || r.ValidDays <= 0)
+            return Fail<PrescriptionDto>(ErrorCodes.Invalid, "Add at least one medication.");
+        if (!string.IsNullOrWhiteSpace(r.Diagnosis) && r.Diagnosis.Trim().Length > 500)
+            return Fail<PrescriptionDto>(ErrorCodes.Invalid, "Diagnosis must be 500 characters or fewer.");
+
+        MedicalRecordDto? rec = null;
+        int patientId;
+
+        if (r.MedicalRecordId is int recordId && recordId > 0)
+        {
+            rec = _s.Records.FirstOrDefault(x => x.Id == recordId && x.DoctorId == doctorId);
+            if (rec is null) return Fail<PrescriptionDto>(ErrorCodes.NotFound);
+            if (_s.Prescriptions.Any(p => p.MedicalRecordId == rec.Id)) return Fail<PrescriptionDto>(ErrorCodes.InvalidState);
+            patientId = rec.PatientId;
+        }
+        else
+        {
+            if (r.PatientId is not int requestedPatientId || requestedPatientId <= 0)
+                return Fail<PrescriptionDto>(ErrorCodes.Invalid, "Patient is required.");
+            var hasRelationship = _s.Appointments.Any(a => a.DoctorId == doctorId && a.PatientId == requestedPatientId);
+            if (!hasRelationship) return Fail<PrescriptionDto>(ErrorCodes.NotAllowed);
+            patientId = requestedPatientId;
+        }
+
+        var doctor = _s.Doctors.FirstOrDefault(d => d.Id == doctorId);
+        var patient = _s.Patients.FirstOrDefault(x => x.Id == patientId);
+        if (doctor is null || patient is null) return Fail<PrescriptionDto>(ErrorCodes.NotFound);
+
+        var diagnosis = !string.IsNullOrWhiteSpace(r.Diagnosis)
+            ? r.Diagnosis.Trim()
+            : !string.IsNullOrWhiteSpace(rec?.Diagnosis) ? rec!.Diagnosis : "General prescription";
+
         var id = _s.NextId++;
-        var p = new PrescriptionDto(id, "RX-" + (10000 + id), rec.Id, DateTime.UtcNow, r.ValidDays, r.Notes,
-            _s.Doctors.FirstOrDefault(d => d.Id == doctorId)?.FullName ?? "", _s.Patients.FirstOrDefault(x => x.Id == rec.PatientId)?.FullName ?? "", rec.Diagnosis, r.Items);
+        var p = new PrescriptionDto(id, "RX-" + (10000 + id), rec?.Id, DateTime.UtcNow, r.ValidDays, r.Notes,
+            doctor.FullName, patient.FullName, diagnosis, r.Items, patientId, doctorId);
         _s.Prescriptions.Add(p);
         return Ok(p);
     }
@@ -181,7 +224,9 @@ public class FakePrescriptionService : FakeBase, IPrescriptionService
     public Task<IReadOnlyList<PrescriptionDto>> GetForPatientAsync(int patientId, CancellationToken ct = default)
     {
         var ids = _s.Records.Where(r => r.PatientId == patientId).Select(r => r.Id).ToHashSet();
-        return Task.FromResult<IReadOnlyList<PrescriptionDto>>(_s.Prescriptions.Where(p => ids.Contains(p.MedicalRecordId)).OrderByDescending(p => p.IssuedAtUtc).ToList());
+        return Task.FromResult<IReadOnlyList<PrescriptionDto>>(_s.Prescriptions
+            .Where(p => p.PatientId == patientId || (p.MedicalRecordId is int rid && ids.Contains(rid)))
+            .OrderByDescending(p => p.IssuedAtUtc).ToList());
     }
 
     public Task<ServiceResult<PrescriptionDto>> GetPrintDataAsync(int prescriptionId, CancellationToken ct = default)

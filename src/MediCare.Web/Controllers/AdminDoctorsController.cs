@@ -23,7 +23,7 @@ public class AdminDoctorsController : Controller
         var doctors = await _admin.ListAsync(status, q, ct);
         var pick = selected ?? doctors.FirstOrDefault()?.Id;
         var detail = pick is int id ? (await _admin.GetAsync(id, ct)).Data : null;
-        var actions = detail is null ? Array.Empty<DoctorAdminAction>() : DoctorStatusTransitions.AllowedFrom(detail.Status);
+        var actions = detail is null ? Array.Empty<DoctorAdminAction>() : DoctorStatusTransitions.AllowedFrom(detail.Profile.Status);
         return View(new AdminDoctorsViewModel(doctors, status, q, detail, actions));
     }
 

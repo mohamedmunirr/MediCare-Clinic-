@@ -15,6 +15,7 @@ public class Appointment
     public DateTime EndUtc { get; set; }
     public AppointmentStatus Status { get; set; } = AppointmentStatus.Pending;
     public AppointmentType Type { get; set; } = AppointmentType.Consultation;
+    public ConsultationMode Mode { get; set; } = ConsultationMode.InPerson;   // InPerson (offline) or Online (video)
     public string? Reason { get; set; }
     public decimal Fee { get; set; }                       // snapshot at booking time
     public DateTime? ReminderSentAtUtc { get; set; }

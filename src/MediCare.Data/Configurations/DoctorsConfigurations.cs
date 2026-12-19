@@ -86,9 +86,16 @@ public class PrescriptionConfiguration : IEntityTypeConfiguration<Prescription>
     {
         b.HasKey(p => p.Id);
         b.Property(p => p.Number).HasMaxLength(20).IsRequired();
+        b.Property(p => p.Diagnosis).HasMaxLength(500);
         b.Property(p => p.Notes).HasMaxLength(2000);
         b.HasIndex(p => p.Number).IsUnique();
+        // Optional one-to-one with a visit record. A filtered unique index keeps standalone prescriptions
+        // (MedicalRecordId IS NULL) from colliding while still allowing at most one prescription per record.
+        b.HasIndex(p => p.MedicalRecordId).IsUnique().HasFilter("[MedicalRecordId] IS NOT NULL");
         b.HasOne(p => p.MedicalRecord).WithOne(r => r.Prescription).HasForeignKey<Prescription>(p => p.MedicalRecordId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(p => p.Doctor).WithMany().HasForeignKey(p => p.DoctorId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(p => p.Patient).WithMany().HasForeignKey(p => p.PatientId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(p => new { p.PatientId, p.IssuedAtUtc });
     }
 }
 

@@ -89,7 +89,13 @@ classDiagram
     class Prescription {
         +int Id
         +string Number
+        +int? MedicalRecordId
+        +int DoctorId
+        +int PatientId
+        +string? Diagnosis
+        +DateTime IssuedAtUtc
         +int ValidDays
+        +string? Notes
     }
     class PrescriptionItem {
         +string Medication
@@ -130,6 +136,8 @@ classDiagram
     Appointment "1" -- "0..1" MedicalRecord
     MedicalRecord "1" *-- "*" MedicalDocument
     MedicalRecord "1" *-- "0..1" Prescription
+    DoctorProfile "1" -- "*" Prescription
+    PatientProfile "1" -- "*" Prescription
     Prescription "1" *-- "1..*" PrescriptionItem
 ```
 
@@ -210,8 +218,9 @@ classDiagram
     class IAppointmentService { <<interface>> +BookAsync() +CancelAsync() +RescheduleAsync() +ConfirmAsync() +RejectAsync() +CompleteAsync() +AdminCancelAsync() +GetAllAsync() }
     class IAppointmentFactory { <<interface>> +Create(request, doctor) Appointment }
     class INotificationService { <<interface>> +PublishAsync(request) +GetInboxAsync() +MarkReadAsync() +GetPreferencesAsync() }
-    class INotificationFactory { <<interface>> +ForAppointment() +ForPrescription() }
-    class IRealtimeNotifier { <<interface>> +PushAsync(userId, title, body) }
+    class INotificationFactory { <<interface>> +ForAppointment() +ForPrescription() +ForConsultationWaiting() }
+    class IConsultationJoinNotifier { <<interface>> +NotifyPeerAsync(appointment, joinerRole) }
+    class IRealtimeNotifier { <<interface>> +PushAsync(userId, title, body, link) }
     class ISmsSender { <<interface>> +SendAsync() }
     class IEmailSender { <<interface>> +SendAsync() }
     class IClinicClock { <<interface>> +UtcNow +ToClinicTime(utc) +ToUtc(clinicDate, time) }
@@ -228,6 +237,8 @@ classDiagram
     IAppointmentService ..> INotificationService
     IAppointmentService ..> INotificationFactory : Factory pattern
     INotificationService ..> IRealtimeNotifier : SignalR
+    IConsultationJoinNotifier ..> INotificationFactory
+    IConsultationJoinNotifier ..> INotificationService
     INotificationService ..> ISmsSender : Twilio
     INotificationService ..> IEmailSender : SendGrid
     IAdminDoctorService ..> IDoctorProfileService
@@ -240,7 +251,9 @@ classDiagram
 
 Real implementations: `IdentityAccountService`, `EfPatientService`, `EfNotificationService`, `NotificationFactory`,
 `TwilioSmsSender`, `SendGridEmailSender` (Accounts); `DoctorDiscoveryService` (Discovery); `AvailabilityService`,
-`AppointmentService`, `AppointmentFactory` (Booking); `DoctorProfileService` (Doctors); `SpecializationService`,
+`AppointmentService`, `AppointmentFactory`, `PaymentService` (Booking/Payments); `DoctorProfileService`,
+`WorkingHoursService`, `MedicalRecordService`, `PrescriptionService` (Doctors); `SpecializationService`,
 `ClinicSettingsService`, `ReportService`, `AdminService`, `ReportExporter` (Admin); `AdminDoctorService`,
-`AdminPatientService`, `AdminAppointmentService` (AdminManagement); `ClinicClock` (Infrastructure). Still Fake only:
-`IWorkingHoursService`, `IMedicalRecordService`, `IPrescriptionService`, `IFileStorage`.
+`AdminPatientService`, `AdminAppointmentService` (AdminManagement); `ClinicClock` (Infrastructure); `LocalFileStorage`
+and `LocalImageStorage` (file/image storage). Every service also has an in-memory Fake selected with
+`Features:UseFakeXxx = true`.

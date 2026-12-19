@@ -2,12 +2,48 @@
 @{
     ViewData["Title"] = "Booking received";
     var a = Model.Appointment;
+    var p = Model.Payment;
+    var isOnline = a.Mode == ConsultationMode.Online;
+    string MethodLabel(PaymentMethod m) => m switch
+    {
+        PaymentMethod.Cash => "Cash at the clinic",
+        PaymentMethod.Card => "Card online (demo checkout)",
+        PaymentMethod.Wallet => "Wallet online (demo checkout)",
+        _ => m.ToString()
+    };
+    string PayCss(PaymentStatus s) => s switch
+    {
+        PaymentStatus.Paid => "s-done",
+        PaymentStatus.Refunded => "s-cancelled",
+        PaymentStatus.Failed => "s-cancelled",
+        _ => "s-pending"
+    };
 }
 <div class="card center">
     <h1>Booking received</h1>
     <p class="muted">The doctor will confirm your request. You will get a notification.</p>
     <p class="ref">Reference <b>@a.BookingReference</b></p>
     <p><b>@a.DoctorName</b> · @a.Specialty<br />@Model.LocalTime</p>
-    <p><span class="status s-pending">Pending</span></p>
+    <p>
+        <span class="mode-tag @(isOnline ? "is-online" : "")">@(isOnline ? "Online video consultation" : "In-clinic visit (offline)")</span>
+        <span class="status s-pending">Pending</span>
+    </p>
+    @if (p is not null)
+    {
+        <div class="pay-summary">
+            <div class="kv"><span>Consultation fee</span><b>@p.Amount.ToString("0.##") EGP</b></div>
+            <div class="kv"><span>Payment method</span><b>@MethodLabel(p.Method)</b></div>
+            <div class="kv"><span>Payment status</span><b><span class="status @PayCss(p.Status)">@p.Status</span></b></div>
+        </div>
+        @if (p.CanPayOnline)
+        {
+            <p style="margin-top:16px"><a class="btn blue" href="/Payments/Checkout/@a.Id">Pay now · @p.Amount.ToString("0.##") EGP</a></p>
+            <p class="muted" style="font-size:12px">Online payment uses a simulated demo checkout. No real card details are needed or stored. You can also pay later from My appointments.</p>
+        }
+        else if (p.Status == PaymentStatus.Pending && p.Method == PaymentMethod.Cash)
+        {
+            <p class="muted">Pay in cash at the clinic reception on the day of your visit.</p>
+        }
+    }
     <p><a class="btn" href="/Appointments">My appointments</a> <a class="btn ghost" href="/">Find another doctor</a></p>
 </div>

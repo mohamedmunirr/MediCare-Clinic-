@@ -10,7 +10,7 @@ MediCare is an ASP.NET Core 8 MVC clinic management platform for **Patients**, *
 - **Booking & Appointments:** FullCalendar slot selection, double-booking prevention (DB filtered unique index + service validation), booking confirmation, cancellation, and rescheduling.
 - **Patient Care Portal (`My Care`) & Prescriptions:** Read-only view of upcoming/past appointments, medical records, documents, prescription history, and printable HTML prescriptions (`@media print`).
 - **Accounts & Notifications:** ASP.NET Core Identity (Patient / Doctor / Admin roles), E.164 phone validation, in-app SignalR live notifications + bell counter, 24h reminder background worker, and optional SendGrid/Twilio adapters.
-- **Admin Dashboard & Reports:** Doctor approval lifecycle, patient access control, appointment oversight, clinic settings & specializations, Chart.js analytics, and PDF/Excel report exports.
+- **Admin Overview, Doctor Review & Reports:** Doctor approval lifecycle with admin-only contact/license review, patient access control, appointment oversight, clinic settings & specializations, Chart.js analytics, and Cairo-time PDF/Excel report exports.
 
 ---
 
@@ -61,7 +61,7 @@ dotnet tool restore
 
 ### 2. Quick Demo Mode (In-Memory Fakes — No Database Required)
 
-`src/MediCare.Web/appsettings.json` keeps all `Features:UseFake*` flags set to `true`, so you can run immediately without SQL Server:
+The tracked `src/MediCare.Web/appsettings.json` selects the real EF Core services (`Features:UseFake* = false`), so running against SQL Server uses the setup in step 3. For a database-free demo, set every `Features:UseFake*` flag (including `UseFakePayment`) to `true` in a local, untracked `src/MediCare.Web/appsettings.Development.json` (or via User Secrets), then run:
 
 ```bash
 dotnet run --project src/MediCare.Web
@@ -80,7 +80,7 @@ Open `https://localhost:7100` (or `http://localhost:5100`). In `Development`, us
    dotnet user-secrets set "ConnectionStrings:Default" "Server=localhost,1433;Database=MediCare;User Id=sa;Password=<YOUR_LOCAL_PASSWORD>;TrustServerCertificate=True" --project src/MediCare.Web
    ```
 3. Run `dotnet run --project src/MediCare.Web`. With `Database:MigrateOnStart=true` and `Database:SeedDemoData=true`, EF Core applies migrations and seeds demo accounts (`Demo@12345` — see [docs/Setup.md](docs/Setup.md)).
-4. Note: `WorkingHours`, `MedicalRecord`, and `Prescription` remain Fake-only (`true`) on `integration` until their real EF implementations are merged.
+4. Note: Real EF Core implementations exist for `WorkingHours`, `MedicalRecord`, and `Prescription` (as well as the other feature services), and the tracked configuration selects them (`UseFake* = false`). Switch individual flags to `true` only for the in-memory demo described in step 2.
 
 ---
 
