@@ -4,7 +4,8 @@
 
     var patientId = ViewBag.PatientId is int pid ? pid : 0;
     var patientName = ViewBag.PatientName as string;
-    var diagnosis = ViewBag.Diagnosis as string;
+    var diagnosis = ViewBag.Diagnosis as string ?? Model.Diagnosis;
+    var recordId = Model.MedicalRecordId is int rid && rid > 0 ? rid : (int?)null;
 
     if (Model.Items is null || Model.Items.Count == 0)
     {
@@ -105,7 +106,7 @@
             {
                 <a class="back" asp-controller="MyPatients" asp-action="Index">← Back to patients</a>
             }
-            <div class="eyebrow" style="margin-top:8px;">PRESCRIPTION · RECORD #@Model.MedicalRecordId</div>
+            <div class="eyebrow" style="margin-top:8px;">PRESCRIPTION @(recordId is not null ? $"· RECORD #{recordId}" : "· NO VISIT RECORD")</div>
             <h1>Create prescription.</h1>
         </div>
         <div class="xa">
@@ -126,7 +127,14 @@
         <div>
             <b>@(string.IsNullOrWhiteSpace(patientName) ? $"Patient #{patientId}" : patientName)</b>
             <small>
-                Medical Record #@Model.MedicalRecordId
+                @if (recordId is not null)
+                {
+                    <text>Medical Record #@recordId</text>
+                }
+                else
+                {
+                    <text>No visit record — standalone prescription</text>
+                }
                 @if (!string.IsNullOrWhiteSpace(diagnosis))
                 {
                     <text> · Diagnosis: @diagnosis</text>
@@ -247,6 +255,22 @@
                             }
                         </div>
                         <span asp-validation-for="ValidDays"></span>
+                    </div>
+
+                    <div style="margin-top:14px;">
+                        <label class="lbl" asp-for="Diagnosis">Diagnosis</label>
+                        @if (recordId is not null)
+                        {
+                            <input class="inp" value="@diagnosis" readonly />
+                            <input type="hidden" asp-for="Diagnosis" />
+                            <small class="muted">Taken from visit record #@recordId.</small>
+                        }
+                        else
+                        {
+                            <input class="inp" asp-for="Diagnosis" id="rx-diagnosis-input" maxlength="500" placeholder="e.g. Migraine (optional)" />
+                            <small class="muted">Optional — defaults to “General prescription” on the printout.</small>
+                        }
+                        <span asp-validation-for="Diagnosis"></span>
                     </div>
 
                     <div style="margin-top:14px;">

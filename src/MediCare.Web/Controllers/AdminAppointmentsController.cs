@@ -1,5 +1,6 @@
 using MediCare.Data.Enums;
 using MediCare.Services.Contracts.Admin;
+using MediCare.Services.Contracts.Booking;
 using MediCare.Services.Contracts.Common;
 using MediCare.Services.Contracts.Dtos;
 using MediCare.Web.Infrastructure;
@@ -17,10 +18,12 @@ public class AdminAppointmentsController : Controller
     private const int PageSize = 15;
     private readonly IAdminAppointmentService _admin;
     private readonly IClinicClock _clock;
-    public AdminAppointmentsController(IAdminAppointmentService admin, IClinicClock clock)
+    private readonly IPaymentService _payments;
+    public AdminAppointmentsController(IAdminAppointmentService admin, IClinicClock clock, IPaymentService payments)
     {
         _admin = admin;
         _clock = clock;
+        _payments = payments;
     }
 
     // from/to are clinic calendar days; "to" includes the whole day.
@@ -32,7 +35,8 @@ public class AdminAppointmentsController : Controller
             to is DateOnly t ? _clock.ToUtc(t.AddDays(1), TimeSpan.Zero) : null,
             q, page, PageSize);
         var result = await _admin.ListAsync(filter, ct);
-        return View(new AdminAppointmentsViewModel(result, status, from, to, q));
+        var payments = await _payments.GetForAppointmentsAsync(result.Items.Select(a => a.Id), ct);
+        return View(new AdminAppointmentsViewModel(result, status, from, to, q, payments));
     }
 
     [HttpPost("{id:int}/cancel")]

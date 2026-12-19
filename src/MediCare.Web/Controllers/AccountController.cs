@@ -16,14 +16,16 @@ public class AccountController : Controller
 {
     private readonly IAccountService _accounts;
     private readonly ISpecializationService _specializations;
+    private readonly IClinicSettingsService _clinicSettings;
     private readonly IWebHostEnvironment _environment;
     private readonly IConfiguration _configuration;
 
     public AccountController(IAccountService accounts, ISpecializationService specializations,
-        IWebHostEnvironment environment, IConfiguration configuration)
+        IClinicSettingsService clinicSettings, IWebHostEnvironment environment, IConfiguration configuration)
     {
         _accounts = accounts;
         _specializations = specializations;
+        _clinicSettings = clinicSettings;
         _environment = environment;
         _configuration = configuration;
     }
@@ -66,6 +68,7 @@ public class AccountController : Controller
         if (!FakeModeAllowed) return NotFound();
         if (User.Identity?.IsAuthenticated == true) return RedirectToAction("Index", "Dashboard");
         SetAuthViewMode();
+        ViewBag.DoctorApprovalRequired = await DoctorApprovalRequiredAsync(ct);
         await LoadSpecializations(ct);
         return View(new SignUpViewModel { AccountType = accountType == "Doctor" ? "Doctor" : "Patient" });
     }
@@ -76,6 +79,7 @@ public class AccountController : Controller
     {
         if (!FakeModeAllowed) return NotFound();
         SetAuthViewMode();
+        ViewBag.DoctorApprovalRequired = await DoctorApprovalRequiredAsync(ct);
         model.FullName = (model.FullName ?? string.Empty).Trim();
         model.Email = (model.Email ?? string.Empty).Trim();
         model.Phone = (model.Phone ?? string.Empty).Trim();
@@ -125,6 +129,26 @@ public class AccountController : Controller
         {
             Response.Cookies.Delete(DevRole.UserCookieName);
             Response.Cookies.Delete(DevRole.CookieName);
+
+            if (!await DoctorApprovalRequiredAsync(ct))
+            {
+                if (UsesFakeAccounts)
+                {
+                    SignInFakeUser(result.Data, rememberMe: true);
+                }
+                else
+                {
+                    var signIn = await _accounts.SignInAsync(new SignInRequest(model.Email, model.Password, RememberMe: true), ct);
+                    if (!signIn.Success)
+                    {
+                        TempData.Error(signIn.Message ?? "Your doctor account was created and approved. Please sign in.");
+                        return RedirectToAction(nameof(Login));
+                    }
+                }
+                TempData.Success("Your doctor account is approved. Welcome to your dashboard.");
+                return Redirect("/Dashboard/Doctor");
+            }
+
             return View("Pending", new PendingRegistrationViewModel(model.FullName, model.Email));
         }
 
@@ -141,7 +165,7 @@ public class AccountController : Controller
                 return RedirectToAction(nameof(Login));
             }
         }
-        return RedirectToAction("Patient", "Dashboard");
+        return RedirectToAction("Index", "Home");
     }
 
     [HttpPost]
@@ -158,6 +182,13 @@ public class AccountController : Controller
     {
         ViewBag.UsesFakeAccounts = UsesFakeAccounts;
         ViewBag.DemoPassword = MediCare.Data.Seed.DbSeeder.DemoPassword;
+    }
+
+    // Same safe default as the account service: if settings cannot be read, new doctors stay pending.
+    private async Task<bool> DoctorApprovalRequiredAsync(CancellationToken ct)
+    {
+        try { return (await _clinicSettings.GetAsync(ct)).ApproveDoctorsManually; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return true; }
     }
 
     private void SignInFakeUser(string userId, bool rememberMe)

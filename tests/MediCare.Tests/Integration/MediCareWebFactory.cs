@@ -27,6 +27,10 @@ public sealed class MediCareWebFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(_environment);
+        builder.UseSetting("Database:MigrateOnStart", "false");
+        builder.UseSetting("Database:SeedDemoData", "false");
+        foreach (var f in new[] { "DoctorDiscovery", "Availability", "Appointment", "Payment", "DoctorProfile", "WorkingHours", "MedicalRecord", "Prescription", "Account", "Patient", "Notification", "Specialization", "ClinicSettings", "Admin", "Report" })
+            builder.UseSetting($"Features:UseFake{f}", "true");
 
         builder.ConfigureAppConfiguration((_, config) =>
         {
@@ -37,6 +41,7 @@ public sealed class MediCareWebFactory : WebApplicationFactory<Program>
                 ["Features:UseFakeDoctorDiscovery"] = "true",
                 ["Features:UseFakeAvailability"] = "true",
                 ["Features:UseFakeAppointment"] = "true",
+                ["Features:UseFakePayment"] = "true",
                 ["Features:UseFakeDoctorProfile"] = "true",
                 ["Features:UseFakeWorkingHours"] = "true",
                 ["Features:UseFakeMedicalRecord"] = "true",

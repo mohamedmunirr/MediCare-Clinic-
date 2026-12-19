@@ -9,21 +9,25 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace MediCare.Web.Controllers;
 
-// Owner: Mohamed. My Appointments: list, cancel, reschedule.
-[Authorize(Roles = Roles.Patient)]
+// Owner: Mohamed. My Appointments: list, cancel, reschedule. Details is also opened from notification links,
+// so the appointment's own doctor may use that action too.
+[Authorize(Roles = Roles.Patient + "," + Roles.Doctor)]
 public class AppointmentsController : Controller
 {
     private readonly IAppointmentService _appointments;
+    private readonly IPaymentService _payments;
     private readonly IDoctorDiscoveryService _discovery;
     private readonly IClinicClock _clock;
 
-    public AppointmentsController(IAppointmentService appointments, IDoctorDiscoveryService discovery, IClinicClock clock)
+    public AppointmentsController(IAppointmentService appointments, IPaymentService payments, IDoctorDiscoveryService discovery, IClinicClock clock)
     {
         _appointments = appointments;
+        _payments = payments;
         _discovery = discovery;
         _clock = clock;
     }
 
+    [Authorize(Roles = Roles.Patient)]
     public async Task<IActionResult> Index(string tab = "upcoming", CancellationToken ct = default)
     {
         var patientId = User.GetPatientId();
@@ -31,18 +35,46 @@ public class AppointmentsController : Controller
 
         var all = await _appointments.GetForPatientAsync(patientId.Value, null, ct);
         var now = _clock.UtcNow;
-        var items = tab switch
+        var items = (tab switch
         {
-            "past" => all.Where(a => a.Status == AppointmentStatus.Completed || (a.StartUtc < now && a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed)),
+            "past" => all.Where(a => a.Status == AppointmentStatus.Completed || (a.EndUtc <= now && a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed)),
             "cancelled" => all.Where(a => a.Status is AppointmentStatus.Cancelled or AppointmentStatus.Rejected),
-            _ => all.Where(a => a.StartUtc >= now && a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed)
-        };
-        var vm = new AppointmentsViewModel(tab is "past" or "cancelled" ? tab : "upcoming", items.ToList(), now);
+            _ => all.Where(a => a.EndUtc > now && a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed)
+        }).ToList();
+        var payments = await _payments.GetForAppointmentsAsync(items.Select(a => a.Id), ct);
+        var vm = new AppointmentsViewModel(tab is "past" or "cancelled" ? tab : "upcoming", items, now, payments);
         return View(vm);
+    }
+
+    // Notification links (appointment updates) open here: joinable online visits go straight to the video room
+    // (the doctor must confirm a pending request first); otherwise the owner is sent to the list that contains the
+    // visit. Non-owners are denied.
+    [HttpGet("Appointments/Details/{id:int}")]
+    public async Task<IActionResult> Details(int id, CancellationToken ct)
+    {
+        var result = await _appointments.GetByIdAsync(id, ct);
+        if (!result.Success || result.Data is null) return NotFound();
+
+        var appointment = result.Data;
+        var isPatientOwner = User.IsInRole(Roles.Patient) && User.GetPatientId() == appointment.PatientId;
+        var isDoctorOwner = User.IsInRole(Roles.Doctor) && User.GetDoctorId() == appointment.DoctorId;
+        if (!isPatientOwner && !isDoctorOwner) return Forbid();
+
+        if (VideoRoomPolicy.Authorize(appointment, User).CanJoin)
+            return Redirect($"/Consultations/Room/{appointment.Id}");
+
+        if (isDoctorOwner) return Redirect("/Dashboard/Doctor");
+
+        var now = _clock.UtcNow;
+        var tab = appointment.Status is AppointmentStatus.Cancelled or AppointmentStatus.Rejected ? "cancelled"
+            : appointment.Status == AppointmentStatus.Completed || appointment.EndUtc <= now ? "past"
+            : "upcoming";
+        return Redirect($"/Appointments?tab={tab}");
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = Roles.Patient)]
     public async Task<IActionResult> Cancel(int id, CancellationToken ct)
     {
         var patientId = User.GetPatientId();
@@ -54,6 +86,7 @@ public class AppointmentsController : Controller
     }
 
     [HttpGet("Appointments/Reschedule/{id:int}")]
+    [Authorize(Roles = Roles.Patient)]
     public async Task<IActionResult> Reschedule(int id, CancellationToken ct)
     {
         var appt = await _appointments.GetByIdAsync(id, ct);
@@ -66,7 +99,8 @@ public class AppointmentsController : Controller
 
     [HttpPost("Appointments/Reschedule")]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Reschedule(RescheduleInput input, CancellationToken ct)
+    [Authorize(Roles = Roles.Patient)]
+    public async Task<IActionResult> RescheduleConfirm(RescheduleInput input, CancellationToken ct)
     {
         var patientId = User.GetPatientId();
         if (patientId is null) return Forbid();

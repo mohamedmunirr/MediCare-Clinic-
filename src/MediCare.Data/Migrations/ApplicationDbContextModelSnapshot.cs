@@ -125,6 +125,9 @@ namespace MediCare.Data.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("Mode")
+                        .HasColumnType("int");
+
                     b.Property<int>("PatientId")
                         .HasColumnType("int");
 
@@ -557,10 +560,17 @@ namespace MediCare.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Diagnosis")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("DoctorId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("IssuedAtUtc")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("MedicalRecordId")
+                    b.Property<int?>("MedicalRecordId")
                         .HasColumnType("int");
 
                     b.Property<string>("Notes")
@@ -572,16 +582,24 @@ namespace MediCare.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int>("PatientId")
+                        .HasColumnType("int");
+
                     b.Property<int>("ValidDays")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DoctorId");
+
                     b.HasIndex("MedicalRecordId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[MedicalRecordId] IS NOT NULL");
 
                     b.HasIndex("Number")
                         .IsUnique();
+
+                    b.HasIndex("PatientId", "IssuedAtUtc");
 
                     b.ToTable("Prescriptions");
                 });
@@ -946,13 +964,28 @@ namespace MediCare.Data.Migrations
 
             modelBuilder.Entity("MediCare.Data.Entities.Prescription", b =>
                 {
+                    b.HasOne("MediCare.Data.Entities.DoctorProfile", "Doctor")
+                        .WithMany()
+                        .HasForeignKey("DoctorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("MediCare.Data.Entities.MedicalRecord", "MedicalRecord")
                         .WithOne("Prescription")
                         .HasForeignKey("MediCare.Data.Entities.Prescription", "MedicalRecordId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("MediCare.Data.Entities.PatientProfile", "Patient")
+                        .WithMany()
+                        .HasForeignKey("PatientId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.Navigation("Doctor");
+
                     b.Navigation("MedicalRecord");
+
+                    b.Navigation("Patient");
                 });
 
             modelBuilder.Entity("MediCare.Data.Entities.PrescriptionItem", b =>

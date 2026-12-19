@@ -35,20 +35,32 @@
     </form>
     <div class="tw" style="margin-top:0">
         <table class="tbl">
-            <tr><th>Date &amp; time</th><th>Ref</th><th>Patient</th><th>Doctor</th><th>Specialization</th><th class="num">Fee</th><th>Status</th><th></th></tr>
+            <tr><th>Date &amp; time</th><th>Ref</th><th>Patient</th><th>Doctor</th><th>Specialization</th><th>Mode</th><th class="num">Fee</th><th>Payment</th><th>Status</th><th></th></tr>
             @if (Model.Result.Items.Count == 0)
             {
-                <tr><td colspan="8" class="muted">No appointments match these filters.</td></tr>
+                <tr><td colspan="10" class="muted">No appointments match these filters.</td></tr>
             }
             @foreach (var a in Model.Result.Items)
             {
+                var pay = Model.PaymentFor(a.Id);
                 <tr>
                     <td><b>@Clock.ToClinicTime(a.StartUtc).ToString("MMM d, yyyy · HH:mm")</b></td>
                     <td>@a.BookingReference</td>
                     <td>@a.PatientName</td>
                     <td>@a.DoctorName</td>
                     <td>@a.Specialty</td>
+                    <td><span class="mode-tag @(a.Mode == ConsultationMode.Online ? "is-online" : "")">@(a.Mode == ConsultationMode.Online ? "Online video" : "In-clinic")</span></td>
                     <td class="num">@a.Fee.ToString("0.##") EGP</td>
+                    <td>
+                        @if (pay is not null)
+                        {
+                            <span class="pay-tag @(pay.Status == PaymentStatus.Paid ? "is-paid" : pay.Status == PaymentStatus.Pending ? "is-due" : "is-refunded")">@pay.Status · @pay.Method</span>
+                        }
+                        else
+                        {
+                            <span class="muted">—</span>
+                        }
+                    </td>
                     <td><partial name="_StatusTag" model="@a.Status.ToString()" /></td>
                     <td class="ra">
                         @if (a.Status is AppointmentStatus.Pending or AppointmentStatus.Confirmed)

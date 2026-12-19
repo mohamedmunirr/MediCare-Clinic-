@@ -3,6 +3,8 @@ using MediCare.Data.Entities;
 using MediCare.Data.Enums;
 using MediCare.Services.Accounts;
 using MediCare.Services.Contracts.Accounts;
+using MediCare.Services.Contracts.Admin;
+using MediCare.Services.Contracts.Common;
 using MediCare.Services.Contracts.Dtos;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +19,7 @@ public class EfNotificationServiceTests : IAsyncLifetime
     private RecordingRealtimeNotifier _realtime = null!;
     private RecordingSmsSender _sms = null!;
     private RecordingEmailSender _email = null!;
+    private StubSettings _settings = null!;
     private EfNotificationService _service = null!;
     private const string UserId = "notification-user";
 
@@ -39,7 +42,8 @@ public class EfNotificationServiceTests : IAsyncLifetime
         _realtime = new RecordingRealtimeNotifier();
         _sms = new RecordingSmsSender();
         _email = new RecordingEmailSender();
-        _service = new EfNotificationService(_db, _realtime, _sms, _email, NullLogger<EfNotificationService>.Instance);
+        _settings = new StubSettings();
+        _service = new EfNotificationService(_db, _realtime, _sms, _email, NullLogger<EfNotificationService>.Instance, _settings);
     }
 
     public async Task DisposeAsync()
@@ -128,10 +132,84 @@ public class EfNotificationServiceTests : IAsyncLifetime
         Assert.True(defaults.Sms && defaults.Email && defaults.Reminder && defaults.InApp);
     }
 
+    [Fact]
+    public async Task In_app_delivery_forwards_the_notification_link_to_the_realtime_toast()
+    {
+        await _service.SetPreferencesAsync(UserId, new NotificationPreferenceDto(Sms: false, Email: false, Reminder: true, InApp: true));
+
+        await _service.PublishAsync(new NotificationRequest(UserId, NotificationType.System, "Open me", "Body", "/Consultations/Room/14"));
+
+        Assert.Equal(1, _realtime.Count);
+        Assert.Equal("/Consultations/Room/14", _realtime.LastLink);
+        Assert.Equal(0, _sms.Count);
+        Assert.Equal(0, _email.Count);
+    }
+
+    [Theory]
+    [InlineData(false, true, 0, 1)]
+    [InlineData(true, false, 1, 0)]
+    public async Task Global_settings_disable_external_channels_independently(
+        bool smsEnabled, bool emailEnabled, int expectedSms, int expectedEmail)
+    {
+        await _service.SetPreferencesAsync(UserId, new NotificationPreferenceDto(Sms: true, Email: true, Reminder: true, InApp: true));
+        _settings.Current = _settings.Current with { SmsEnabled = smsEnabled, EmailEnabled = emailEnabled };
+
+        await _service.PublishAsync(new NotificationRequest(UserId, NotificationType.System, "Gated", "Body", "/test"));
+
+        Assert.Equal(1, await _db.Notifications.CountAsync(x => x.UserId == UserId));
+        Assert.Equal(1, _realtime.Count);
+        Assert.Equal(expectedSms, _sms.Count);
+        Assert.Equal(expectedEmail, _email.Count);
+    }
+
+    [Fact]
+    public async Task Global_settings_off_still_keeps_inbox_and_in_app_delivery()
+    {
+        await _service.SetPreferencesAsync(UserId, new NotificationPreferenceDto(Sms: true, Email: true, Reminder: true, InApp: true));
+        _settings.Current = _settings.Current with { SmsEnabled = false, EmailEnabled = false };
+
+        await _service.PublishAsync(new NotificationRequest(UserId, NotificationType.System, "Inbox only", "Body"));
+
+        Assert.Equal(1, await _db.Notifications.CountAsync(x => x.UserId == UserId));
+        Assert.Equal(1, await _service.UnreadCountAsync(UserId));
+        Assert.Equal(1, _realtime.Count);
+        Assert.Equal(0, _sms.Count);
+        Assert.Equal(0, _email.Count);
+    }
+
+    [Fact]
+    public async Task Settings_read_failure_leaves_sms_and_email_enabled()
+    {
+        await _service.SetPreferencesAsync(UserId, new NotificationPreferenceDto(Sms: true, Email: true, Reminder: true, InApp: true));
+        _settings.Throw = true;
+
+        await _service.PublishAsync(new NotificationRequest(UserId, NotificationType.System, "Fallback", "Body"));
+
+        Assert.Equal(1, await _db.Notifications.CountAsync(x => x.UserId == UserId));
+        Assert.Equal(1, _sms.Count);
+        Assert.Equal(1, _email.Count);
+    }
+
+    private sealed class StubSettings : IClinicSettingsService
+    {
+        public ClinicSettingsDto Current { get; set; } = new("MediCare Clinic", 30, 24, true, true, true, true);
+        public bool Throw { get; set; }
+        public Task<ClinicSettingsDto> GetAsync(CancellationToken ct = default) =>
+            Throw ? Task.FromException<ClinicSettingsDto>(new InvalidOperationException("Settings unavailable")) : Task.FromResult(Current);
+        public Task<ServiceResult> SaveAsync(ClinicSettingsDto settings, CancellationToken ct = default) => throw new NotImplementedException();
+    }
+
     private sealed class RecordingRealtimeNotifier : IRealtimeNotifier
     {
         public int Count { get; private set; }
+        public string? LastLink { get; private set; }
         public Task PushAsync(string userId, string title, string body, CancellationToken ct = default) { Count++; return Task.CompletedTask; }
+        public Task PushAsync(string userId, string title, string body, string? link, CancellationToken ct = default)
+        {
+            Count++;
+            LastLink = link;
+            return Task.CompletedTask;
+        }
     }
     private sealed class RecordingSmsSender : ISmsSender
     {

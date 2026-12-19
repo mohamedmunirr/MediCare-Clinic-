@@ -16,13 +16,13 @@ This checklist records the browser checks to perform locally. It is not marked a
 
 - [ ] Login: fields, validation summary, remember-me control, and submit button fit without horizontal scrolling.
 - [ ] Sign Up Patient: patient fields, gender selector, blood type, allergies, validation messages, and conditional sections fit.
-- [ ] Sign Up Doctor: specialization, city, fee, license, and Pending notice fit and remain usable.
-- [ ] Patient Dashboard: summary cards and appointment list stack correctly on narrow screens.
+- [ ] Sign Up Doctor: specialization, city, fee, license, and the active manual-approval/Pending or auto-approval notice fit and remain usable.
+- [ ] Patient portal: home/doctor search, My Profile (with Notification Preferences), My Care summary cards, and appointment list stack correctly on narrow screens.
 - [ ] Doctor Dashboard: profile summary, schedule, and appointment list do not overflow.
-- [ ] Admin Dashboard: pending doctor actions and patient lists remain usable on mobile; tables can scroll within their container.
+- [ ] Admin pages (`/Admin/Overview`, `/Admin/Doctors`, `/Admin/Patients`, `/Admin/Appointments`, `/Admin/Settings`): doctor detail review, status actions, settings form, and tables remain usable on mobile; tables scroll inside their container. Verify configured clinic name in the header/title and that turning **Allow dark mode** off hides the toggle and keeps light theme.
 - [ ] My Profile: long medical-history and allergy text areas resize and labels remain readable.
-- [ ] Notifications Inbox: filter controls, notification text, action buttons, and pagination remain usable on mobile.
-- [ ] Notification Preferences: all four options and save button remain visible and keyboard-accessible.
+- [ ] Header bell popover: notification items, links, mark-read actions, and empty state remain usable on mobile.
+- [ ] Notification Preferences (inside My Profile): all four options and save button remain visible and keyboard-accessible.
 - [ ] Doctor Profile: details and primary action remain visible without horizontal page scrolling.
 
 ## Interaction and accessibility checks

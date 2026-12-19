@@ -60,4 +60,37 @@ public class NotificationFactoryTests
             DateTime.UtcNow, DateTime.UtcNow.AddMinutes(30), AppointmentStatus.Pending, AppointmentType.Consultation, null, 450m);
         Assert.Throws<ArgumentException>(() => _factory.ForAppointment(NotificationType.AppointmentBooked, appointment, " "));
     }
+
+    [Theory]
+    [InlineData(NotificationType.ConsultationPatientWaiting, "Patient is waiting in the video room", "Test Patient")]
+    [InlineData(NotificationType.ConsultationDoctorWaiting, "Doctor is waiting in the video room", "Dr. Salma")]
+    public void Consultation_waiting_notification_links_to_video_room_and_shows_clinic_time(
+        NotificationType type, string expectedTitle, string expectedName)
+    {
+        var appointment = new AppointmentDto(14, "MC-000014", 2, "Dr. Salma", "Cardiology", 3, "Test Patient",
+            new DateTime(2026, 12, 5, 10, 0, 0, DateTimeKind.Utc), new DateTime(2026, 12, 5, 10, 30, 0, DateTimeKind.Utc),
+            AppointmentStatus.Confirmed, AppointmentType.Consultation, null, 450m, MediCare.Data.Enums.ConsultationMode.Online);
+
+        var result = _factory.ForConsultationWaiting(type, appointment, "recipient-1");
+
+        Assert.Equal("recipient-1", result.UserId);
+        Assert.Equal(type, result.Type);
+        Assert.Equal(expectedTitle, result.Title);
+        Assert.Contains(expectedName, result.Body);
+        Assert.Contains("MC-000014", result.Body);
+        Assert.Contains("Cairo time", result.Body);
+        Assert.Equal("/Consultations/Room/14", result.Link);
+    }
+
+    [Fact]
+    public void Consultation_waiting_rejects_missing_recipient_and_other_notification_types()
+    {
+        var appointment = new AppointmentDto(14, "MC-000014", 2, "Dr. Salma", "Cardiology", 3, "Test Patient",
+            DateTime.UtcNow, DateTime.UtcNow.AddMinutes(30), AppointmentStatus.Confirmed, AppointmentType.Consultation, null, 450m);
+
+        Assert.Throws<ArgumentException>(() =>
+            _factory.ForConsultationWaiting(NotificationType.ConsultationDoctorWaiting, appointment, " "));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            _factory.ForConsultationWaiting(NotificationType.AppointmentConfirmed, appointment, "patient-1"));
+    }
 }

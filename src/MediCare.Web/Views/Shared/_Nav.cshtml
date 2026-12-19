@@ -8,7 +8,6 @@
     <a class="@(Cls("/"))" href="/">Home</a>
     @if (User.IsInRole("Patient"))
     {
-        <a class="@(Cls("/Dashboard/Patient"))" asp-controller="Dashboard" asp-action="Patient">Patient dashboard</a>
         <a class="@(Cls("/Appointments"))" href="/Appointments">Appointments</a>
         <a class="@(Cls("/MyCare"))" asp-controller="MyCare" asp-action="Index">My care</a>
         <a class="@(Cls("/Prescriptions"))" asp-controller="Prescriptions" asp-action="Index">Prescriptions</a>

@@ -53,6 +53,7 @@
 
   function typeLabel(type) {
     if (/Reminder/i.test(type || "")) return "REMINDERS";
+    if (/Consultation/i.test(type || "")) return "VIDEO CONSULTATION";
     if (/Appointment/i.test(type || "")) return "APPOINTMENTS";
     if (/Prescription/i.test(type || "")) return "PRESCRIPTIONS";
     if (/Doctor(Approved|Rejected|Suspended)/i.test(type || "")) return "REGISTRATIONS";
@@ -62,6 +63,7 @@
 
   function typeIcon(type) {
     if (/Reminder/i.test(type || "")) return "◷";
+    if (/Consultation/i.test(type || "")) return "▶";
     if (/Prescription/i.test(type || "")) return "✚";
     if (/Doctor/i.test(type || "")) return "●";
     if (/Record/i.test(type || "")) return "▤";
@@ -203,17 +205,20 @@
     var itemButton = event.target.closest("[data-notification-id]");
     if (!itemButton) return;
     var id = itemButton.dataset.notificationId;
-    var link = itemButton.dataset.notificationLink;
+    var safeLink = safeLocalHref(itemButton.dataset.notificationLink);
     itemButton.disabled = true;
     post(urls.markRead, { id: id })
       .then(function (data) {
         setCount(data.count);
-        return refreshRecent();
+        if (isOpen) refreshRecent();
       })
-      .then(function () { var safeLink = safeLocalHref(link); if (safeLink) window.location.assign(safeLink); })
       .catch(function () {
-        itemButton.disabled = false;
-        showState("Could not update this notification. Please try again.", true);
+        // Navigating to the notification's destination matters more than the read receipt; still go there.
+        if (!safeLink) showState("Could not update this notification. Please try again.", true);
+      })
+      .then(function () {
+        if (safeLink) window.location.assign(safeLink);
+        else itemButton.disabled = false;
       });
   });
 
@@ -228,10 +233,11 @@
       .finally(function () { markAllButton.disabled = false; });
   });
 
-  function toast(title, body) {
+  function toast(title, body, link) {
     var message = body ? title + " — " + body : title;
+    var localLink = safeLocalHref(link);
     if (window.MediCareUi && typeof window.MediCareUi.toast === "function") {
-      window.MediCareUi.toast(message, { tone: "ok", timeout: 7000 });
+      window.MediCareUi.toast(message, { tone: "ok", timeout: 7000, link: localLink, linkTitle: "Open notification" });
     }
   }
 
@@ -247,7 +253,7 @@
 
     connection.on("notify", function (message) {
       if (!message) return;
-      toast(String(message.title || "Notification"), message.body ? String(message.body) : "");
+      toast(String(message.title || "Notification"), message.body ? String(message.body) : "", message.link);
       refreshCount();
       if (isOpen) refreshRecent();
     });

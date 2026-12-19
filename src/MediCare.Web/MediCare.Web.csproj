@@ -3,7 +3,8 @@
 		<TargetFramework>net8.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
-	</PropertyGroup>
+	  <UserSecretsId>8f25baee-4c62-447a-99fb-3fbd5da3c815</UserSecretsId>
+  </PropertyGroup>
 	<ItemGroup>
 		<Watch Remove="App_Data\uploads\**" />
 	</ItemGroup>
@@ -18,5 +19,7 @@
 	</ItemGroup>
 	<ItemGroup>
 		<Folder Include="Views\MedicalDocuments\" />
+		<Folder Include="wwwroot\images\defaults\doctors\" />
+		<Folder Include="wwwroot\images\defaults\home\" />
 	</ItemGroup>
 </Project>

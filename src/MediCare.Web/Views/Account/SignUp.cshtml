@@ -2,12 +2,13 @@
 @{
     ViewData["Title"] = "Create account";
     var specializations = ViewBag.Specializations as IReadOnlyList<SpecializationDto> ?? Array.Empty<SpecializationDto>();
+    var doctorApprovalRequired = ViewBag.DoctorApprovalRequired as bool? ?? true;
 }
 <section class="auth-shell auth-shell-wide">
     <div class="auth-intro">
         <span class="eyebrow">JOIN MEDICARE</span>
         <h1>Create your account</h1>
-        <p class="muted">@(ViewBag.UsesFakeAccounts ? "Development registration uses temporary in-memory accounts." : "Create a MediCare account. Patient profiles are saved to the database; doctor profiles remain pending until Admin approval.")</p>
+        <p class="muted">@(ViewBag.UsesFakeAccounts ? "Development registration uses temporary in-memory accounts." : "Create a MediCare account. Patient profiles are saved to the database.")</p>
     </div>
 
     <div class="ui-card auth-card">
@@ -77,7 +78,14 @@
                     <div class="form-field"><label asp-for="Fee"></label><input asp-for="Fee" type="number" min="1" step="1" placeholder="450" /><span asp-validation-for="Fee" class="field-error"></span></div>
                     <div class="form-field"><label asp-for="LicenseNumber"></label><input asp-for="LicenseNumber" placeholder="Medical license number" /><span asp-validation-for="LicenseNumber" class="field-error"></span></div>
                 </div>
-                <p class="notice">Doctor accounts are created as <strong>Pending</strong>. An Admin must approve the registration before the doctor can sign in.</p>
+                @if (doctorApprovalRequired)
+                {
+                    <p class="notice">Doctor accounts are created as <strong>Pending</strong>. An Admin must approve the registration before the doctor can sign in.</p>
+                }
+                else
+                {
+                    <p class="notice">New doctor accounts are <strong>approved automatically</strong>. You will be signed in and taken to your Doctor Dashboard after registering.</p>
+                }
             </div>
 
             <button class="btn blue btn-wide" type="submit">Create account</button>

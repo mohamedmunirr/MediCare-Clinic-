@@ -1,6 +1,6 @@
 # Malak - Activity and State Diagrams
 
-These diagrams cover the account, patient-profile, and notification scope owned by Malak, plus the role lifecycle that is shared with the team. Doctor-profile persistence and status transitions remain dependent on Leqaa's service; the doctor diagram shows that integration boundary explicitly.
+These diagrams cover the account, patient-profile, and notification scope owned by Malak, plus the role lifecycle that is shared with the team. Doctor-profile persistence and status transitions use `IDoctorProfileService` (`DoctorProfileService` for the EF implementation, `FakeDoctorProfileService` for the in-memory demo), and doctor registration approves automatically or stays Pending according to Admin Settings `ApproveDoctorsManually`.
 
 ## Patient - Activity
 
@@ -15,14 +15,14 @@ flowchart TD
     F --> G[Assign Patient role]
     G --> H[Create PatientProfile and default notification preferences]
     H --> I[Sign in]
-    I --> J[Open Patient Dashboard]
+    I --> J[Open Patient Portal]
     J --> K{Choose action}
     K --> L[View or update My Profile]
-    K --> M[Open Notifications]
+    K --> M[Open notification bell popover]
     K --> N[View own appointments]
     L --> O[Save profile changes]
     O --> J
-    M --> P[Filter inbox / mark read / update preferences]
+    M --> P[Mark read or update preferences on My Profile]
     P --> J
     N --> J
     J --> Q[Log out]
@@ -40,18 +40,22 @@ flowchart TD
     E --> C
     D -- Yes --> F[Create Identity user]
     F --> G[Assign Doctor role]
-    G --> H[Request pending DoctorProfile from Leqaa's service]
-    H --> I[Show Pending confirmation]
-    I --> J[Wait for Admin decision]
-    J --> K{Profile status?}
-    K -- Pending --> J
-    K -- Rejected or Suspended --> L[Block doctor sign-in]
-    K -- Approved --> M[Allow sign-in]
-    M --> N[Open Doctor Dashboard]
-    N --> O[Use team-owned appointment and schedule features]
-    O --> P[Log out]
-    L --> P
-    P --> Q([End])
+    G --> H{ApproveDoctorsManually?}
+    H -- Yes --> I[Create Pending DoctorProfile]
+    I --> J[Show Pending confirmation]
+    J --> K[Wait for Admin decision]
+    K --> L{Profile status?}
+    L -- Pending --> K
+    L -- Rejected or Suspended --> M[Block doctor sign-in]
+    L -- Approved --> N[Allow sign-in]
+    H -- No --> O[Create Approved DoctorProfile]
+    O --> P[Sign in and redirect to Doctor Dashboard]
+    N --> Q[Open Doctor Dashboard]
+    P --> Q
+    Q --> R[Use appointment, video consultation and prescription features]
+    R --> S[Log out]
+    M --> S
+    S --> T([End])
 ```
 
 ## Admin - Activity
@@ -62,14 +66,14 @@ flowchart TD
     B --> C{Credentials and role valid?}
     C -- No --> D[Show sign-in error]
     D --> B
-    C -- Yes --> E[Open Admin Dashboard]
-    E --> F[Review pending doctor registrations]
+    C -- Yes --> E[Open Admin Overview]
+    E --> F[Open Admin Doctors and review pending registrations]
     F --> G{Decision}
     G -- Approve --> H[Set doctor status Approved]
     G -- Reject --> I[Set doctor status Rejected]
-    H --> J[Refresh dashboard]
+    H --> J[Refresh doctor list]
     I --> J
-    J --> K[Review patient access or other admin features]
+    J --> K[Review admin detail, patients, appointments, settings and reports]
     K --> E
     E --> L[Log out]
     L --> M([End])
@@ -88,11 +92,12 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Pending: Doctor registration succeeds
+    [*] --> Pending: Registration with manual approval on
+    [*] --> Approved: Registration with manual approval off
     Pending --> Approved: Admin approves
     Pending --> Rejected: Admin rejects
     Approved --> Suspended: Admin suspends
-    Suspended --> Approved: Admin restores
+    Suspended --> Approved: Admin reinstates
     Rejected --> [*]
 ```
 
@@ -110,7 +115,7 @@ stateDiagram-v2
 ## Ownership notes
 
 - Patient and account creation, patient profile DTO mapping, inbox persistence, preferences, and email/SMS adapters are in Malak's scope.
-- Doctor profile creation and status persistence are supplied by Leqaa's `IDoctorProfileService` implementation.
+- Doctor profile creation and status persistence use `IDoctorProfileService` (`DoctorProfileService` real implementation, `FakeDoctorProfileService` for demos).
 - SignalR Hub and realtime notifier are supplied by Mohamed.
 - Shared layout bell/Toast and the authorization test helper are coordinated with Natalie.
 ``

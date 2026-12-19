@@ -11,10 +11,12 @@ public class FakeStore
     public object Lock { get; } = new();
     public List<SpecializationDto> Specs { get; } = new();
     public List<DoctorProfileDto> Doctors { get; } = new();
+    public Dictionary<int, DemoDoctor> DemoDoctors { get; } = new();
     public Dictionary<int, ScheduleDto> Schedules { get; } = new();
     public List<PatientProfileDto> Patients { get; } = new();
     public List<FakeAccountRecord> Accounts { get; } = new();
     public List<AppointmentDto> Appointments { get; } = new();
+    public List<PaymentDto> Payments { get; } = new();
     public List<(string UserId, NotificationDto Item)> Notifications { get; } = new();
     public Dictionary<string, NotificationPreferenceDto> Preferences { get; } = new();
     public List<MedicalRecordDto> Records { get; } = new();
@@ -34,8 +36,11 @@ public class FakeStore
         foreach (var sp in data.Specializations) Specs.Add(new SpecializationDto(sp.Id, sp.Name, 0));
 
         foreach (var d in data.Doctors)
+        {
+            DemoDoctors[d.Id] = d;
             Doctors.Add(new DoctorProfileDto(d.Id, d.UserId, d.FullName, d.SpecializationId, Specs.First(x => x.Id == d.SpecializationId).Name,
                 d.City, d.Hospital, d.Bio, d.Fee, d.SlotMinutes, d.Status, d.YearsExperience));
+        }
 
         var week = DemoData.Week.Select(w => new DayHoursDto(w.Day, w.From, w.To, w.IsOff)).ToList();
         foreach (var d in Doctors) Schedules[d.Id] = new ScheduleDto(d.Id, d.SlotMinutes, week, new List<VacationDto>());
@@ -58,18 +63,23 @@ public class FakeStore
             var d = Doctors.First(x => x.Id == a.DoctorId);
             var p = Patients.First(x => x.Id == a.PatientId);
             Appointments.Add(new AppointmentDto(a.Id, a.BookingReference, d.Id, d.FullName, d.Specialty, p.Id, p.FullName,
-                a.StartUtc, a.EndUtc, a.Status, a.Type, a.Reason, a.Fee));
+                a.StartUtc, a.EndUtc, a.Status, a.Type, a.Reason, a.Fee, a.Mode));
             if (a.CancelReason is not null) CancelReasons[a.Id] = a.CancelReason;
         }
+
+        // Payments follow the same DemoData rule as DbSeeder: Paid for Completed, Pending for Pending/Confirmed.
+        var paymentId = 1;
+        foreach (var p in data.Appointments.Select(DemoData.PaymentFor).OfType<DemoPayment>())
+            Payments.Add(new PaymentDto(paymentId++, p.AppointmentId, p.Amount, p.DueDateUtc, p.PaidAtUtc, p.Method, p.Status, PaymentType.ConsultationFee));
 
         // New ids made by the Fakes start above every seeded id.
         NextId = Math.Max(1000, Appointments.Max(a => a.Id) + 1);
 
         foreach (var p in Patients) Preferences["pat-user-" + p.Id] = new NotificationPreferenceDto(true, true, true, true);
         Notifications.Add(("pat-user-1", new NotificationDto(1, NotificationType.AppointmentConfirmed, "Appointment confirmed",
-            "Dr. Salma Hassan confirmed your visit.", null, false, DateTime.UtcNow.AddMinutes(-2))));
+            "Dr. Salma Hassan confirmed your visit.", "/Appointments/Details/1", false, DateTime.UtcNow.AddMinutes(-2))));
         Notifications.Add(("doc-user-1", new NotificationDto(2, NotificationType.AppointmentBooked, "New booking request",
-            "A patient requested a new appointment.", null, false, DateTime.UtcNow.AddMinutes(-10))));
+            "A patient requested a new appointment.", "/Dashboard/Doctor", false, DateTime.UtcNow.AddMinutes(-10))));
         RefreshSpecCounts();
     }
 

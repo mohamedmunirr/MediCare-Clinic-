@@ -9,5 +9,5 @@ public record AdminDoctorsViewModel(
     IReadOnlyList<DoctorProfileDto> Doctors,
     DoctorStatus? Status,
     string? Search,
-    DoctorProfileDto? Selected,
+    AdminDoctorDetailDto? Selected,
     IReadOnlyList<DoctorAdminAction> SelectedActions);

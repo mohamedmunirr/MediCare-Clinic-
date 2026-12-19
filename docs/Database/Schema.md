@@ -21,7 +21,7 @@ The physical part was read from a SQL Server 2022 database created by that migra
 | Payment | Money owed or received for a visit | PaymentId | amount, due date, paid date, method, status, type | Revenue = sum of Paid consultation payments (no online payment in this release). |
 | Medical record | What happened at one visit | RecordId | symptoms, diagnosis, treatment notes | One record per appointment (enforced by a unique index), written by that appointment's doctor. Screens not built yet. |
 | Medical document | A file attached to a record | DocumentId | file name, storage key, content type, size | Stored in Blob storage; the database keeps only the key. Type and size must be checked on upload (upload screen not built yet). |
-| Prescription | A digital prescription for one visit | PrescriptionId, number | issued date, valid days, notes | At most one per record. Printable. |
+| Prescription | A digital prescription for a visit or issued directly for a patient | PrescriptionId, number | issuing doctor, patient, record (optional), diagnosis, issued date, valid days, notes | At most one per visit record; standalone prescriptions have no visit record (`MedicalRecordId` is null). Printable. |
 | Prescription item | One medicine on a prescription | ItemId | medication, dosage, frequency, duration | At least one per prescription. |
 | Notification | An in-app message for a user | NotificationId | type, title, body, link, read | Also sent by SMS/email when the user and the clinic allow it. No medical details in SMS or email. |
 | Notification preferences | A user's channel choices | UserId | SMS, email, reminders, in-app | Reminders off means no reminder on any channel. |
@@ -68,6 +68,7 @@ Primary key: `Id` (identity)
 | Type | int | no |  |
 | Reason | nvarchar(500) | yes |  |
 | Fee | decimal(18,2) | no |  |
+| Mode | int | no | default 0 (`InPerson`); added by `AddConsultationMode` |
 | ReminderSentAtUtc | datetime2 | yes |  |
 | CancelReason | nvarchar(500) | yes |  |
 | CreatedAtUtc | datetime2 | no |  |
@@ -262,6 +263,11 @@ Indexes:
 - `IX_Payments_AppointmentId` on (AppointmentId)
 - `IX_Payments_Status_DueDateUtc` on (Status,DueDateUtc)
 
+One consultation-fee payment (`Type = ConsultationFee`) is created with every new appointment. Cash payments are
+collected at the clinic when the visit is completed; Card and Wallet payments are marked `Paid` by the patient on the
+simulated demo checkout (`/Payments/Checkout/{id}`). There is no live payment gateway: no card or wallet details are
+collected or stored. Cancelling or rejecting an appointment that was paid sets its payment to `Refunded`.
+
 ### PrescriptionItems
 
 Primary key: `Id` (identity)
@@ -287,15 +293,22 @@ Primary key: `Id` (identity)
 |---|---|---|---|
 | Id | int | no | PK, identity |
 | Number | nvarchar(20) | no |  |
-| MedicalRecordId | int | no | FK → MedicalRecords.Id (on delete cascade) |
+| MedicalRecordId | int | yes | FK → MedicalRecords.Id (on delete cascade); null for a standalone prescription |
+| DoctorId | int | no | FK → DoctorProfiles.Id (on delete restrict); issuing doctor |
+| PatientId | int | no | FK → PatientProfiles.Id (on delete restrict); receiving patient |
+| Diagnosis | nvarchar(500) | yes | diagnosis snapshot; defaults to "General prescription" in output when empty |
 | IssuedAtUtc | datetime2 | no |  |
 | ValidDays | int | no |  |
 | Notes | nvarchar(2000) | yes | set by Day9ColumnLengths |
 
 Indexes:
 
-- `IX_Prescriptions_MedicalRecordId` on (MedicalRecordId) **unique**
+- `IX_Prescriptions_DoctorId` on (DoctorId)
+- `IX_Prescriptions_MedicalRecordId` on (MedicalRecordId) **unique**, filtered `[MedicalRecordId] IS NOT NULL` (at most one prescription per visit record; standalone rows do not collide)
 - `IX_Prescriptions_Number` on (Number) **unique**
+- `IX_Prescriptions_PatientId_IssuedAtUtc` on (PatientId, IssuedAtUtc) for patient history
+
+Migration `20261218011640_AllowStandalonePrescriptions` made `MedicalRecordId` nullable, added `DoctorId`, `PatientId` and `Diagnosis`, and backfilled existing prescription rows from their visit record.
 
 ### Specializations
 
@@ -336,8 +349,9 @@ Frozen since 29 Nov: existing numbers never change, new values are only appended
 |---|---|---|
 | AppointmentStatus | Appointments.Status | 0 Pending, 1 Confirmed, 2 Rejected, 3 Cancelled, 4 Completed |
 | AppointmentType | Appointments.Type | 0 Consultation, 1 FollowUp, 2 Emergency |
+| ConsultationMode | Appointments.Mode | 0 InPerson, 1 Online |
 | DoctorStatus | DoctorProfiles.Status | 0 Pending, 1 Approved, 2 Rejected, 3 Suspended |
-| NotificationType | Notifications.Type | 0 AppointmentBooked, 1 AppointmentConfirmed, 2 AppointmentRejected, 3 AppointmentCancelled, 4 AppointmentReminder, 5 PrescriptionReady, 6 RecordAdded, 7 DoctorApproved, 8 DoctorRejected, 9 System, 10 DoctorSuspended, 11 AppointmentRescheduled |
+| NotificationType | Notifications.Type | 0 AppointmentBooked, 1 AppointmentConfirmed, 2 AppointmentRejected, 3 AppointmentCancelled, 4 AppointmentReminder, 5 PrescriptionReady, 6 RecordAdded, 7 DoctorApproved, 8 DoctorRejected, 9 System, 10 DoctorSuspended, 11 AppointmentRescheduled, 12 ConsultationPatientWaiting, 13 ConsultationDoctorWaiting |
 | PaymentStatus | Payments.Status | 0 Pending, 1 Paid, 2 Refunded, 3 Failed |
 | PaymentMethod | Payments.Method | 0 Cash, 1 Card, 2 Wallet |
 | PaymentType | Payments.Type | 0 ConsultationFee, 1 Refund |

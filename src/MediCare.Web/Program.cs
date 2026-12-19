@@ -41,6 +41,7 @@ builder.Services.AddControllersWithViews();
 
 // Real-time notifications. The SignalR notifier replaces the log-only one registered by AddAccountsFeature.
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<VideoRoomRegistry>();
 builder.Services.AddScoped<IRealtimeNotifier, SignalRRealtimeNotifier>();
 builder.Services.AddHealthChecks();
 
@@ -103,6 +104,7 @@ app.UseAuthorization();
 
 app.MapControllerRoute(name: "default", pattern: "{controller=Home}/{action=Index}/{id?}");
 app.MapHub<NotificationHub>("/hubs/notifications");
+app.MapHub<VideoHub>("/hubs/video");
 app.MapHealthChecks("/health");
 
 if (config.GetValue<bool>("Database:MigrateOnStart"))

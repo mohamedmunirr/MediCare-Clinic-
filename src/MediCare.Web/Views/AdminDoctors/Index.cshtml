@@ -37,7 +37,7 @@
                 @for (var i = 0; i < Model.Doctors.Count; i++)
                 {
                     var d = Model.Doctors[i];
-                    <tr class="@(Model.Selected?.Id == d.Id ? "sel" : "")">
+                    <tr class="@(Model.Selected?.Profile.Id == d.Id ? "sel" : "")">
                         <td><a class="who" asp-action="Index" asp-route-status="@Model.Status" asp-route-q="@Model.Search" asp-route-selected="@d.Id"><span class="pa a@(d.Id % 3)">@Initials(d.FullName)</span><b>@d.FullName</b></a></td>
                         <td>@d.Specialty</td>
                         <td>@d.City</td>
@@ -57,7 +57,8 @@
         }
         else
         {
-            var d = Model.Selected;
+            var detail = Model.Selected;
+            var d = detail.Profile;
             <div class="dpt" style="margin-top:0">
                 <div class="pt" style="width:84px;height:100px;border-radius:42px 42px 0 0"><b>@Initials(d.FullName)</b></div>
                 <div>
@@ -66,10 +67,14 @@
                     <div style="margin-top:8px"><partial name="_StatusTag" model="@d.Status.ToString()" /></div>
                 </div>
             </div>
+            <div class="kv"><span>Email</span><b>@(string.IsNullOrWhiteSpace(detail.Email) ? "Not set" : detail.Email)</b></div>
+            <div class="kv"><span>Phone</span><b>@(string.IsNullOrWhiteSpace(detail.Phone) ? "Not set" : detail.Phone)</b></div>
+            <div class="kv"><span>License</span><b>@(string.IsNullOrWhiteSpace(detail.LicenseNumber) ? "Not set" : detail.LicenseNumber)</b></div>
             <div class="kv"><span>Hospital</span><b>@(d.Hospital ?? "Not set")</b></div>
             <div class="kv"><span>Experience</span><b>@(d.YearsExperience is int y ? $"{y} years" : "Not set")</b></div>
             <div class="kv"><span>Fee</span><b>@d.Fee.ToString("0.##") EGP</b></div>
             <div class="kv"><span>Slot length</span><b>@d.SlotMinutes min</b></div>
+            <div class="kv"><span>Bio</span><b>@(string.IsNullOrWhiteSpace(d.Bio) ? "Not set" : d.Bio)</b></div>
             <div class="actions">
                 @foreach (var a in Model.SelectedActions)
                 {

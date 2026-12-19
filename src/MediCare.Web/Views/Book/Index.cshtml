@@ -18,7 +18,16 @@
 
     <!-- Column 1: Doctor Card -->
     <aside class="card dcard">
-        <div class="pt"><b>@initials</b></div>
+        <div class="pt" style="position:relative;overflow:hidden">
+            @if (!string.IsNullOrWhiteSpace(d.ImageUrl))
+            {
+                <img src="@d.ImageUrl" alt="@d.Name" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover" />
+            }
+            else
+            {
+                <b>@initials</b>
+            }
+        </div>
         <h3>@d.Name</h3>
         <small class="muted">@d.Specialty</small>
         <div class="pillrow">
@@ -29,6 +38,7 @@
         <div class="bk-hours">
             <b>Visit details</b>
             <span>Duration: @d.SlotMinutes min per slot</span>
+            <span>Choose an in-clinic visit or an online video consultation.</span>
             <span>Free times are outlined; booked times are crossed out.</span>
         </div>
     </aside>
@@ -48,6 +58,32 @@
         @if (Model.RescheduleId is null)
         {
             <div class="bk-extra">
+                <div class="bk-fieldset">
+                    <span class="eyebrow bk-lbl" id="bk-mode-lbl">Consultation mode</span>
+                    <div class="choices choices-2" role="radiogroup" aria-labelledby="bk-mode-lbl">
+                        <label class="choice">
+                            <input type="radio" name="Mode" value="InPerson" form="booking-form" checked />
+                            <span class="choice-body">
+                                <span class="choice-ico" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21h16M6 21V8l6-4 6 4v13M10 12h4M10 16h4" /></svg>
+                                </span>
+                                <b>In-clinic visit <em>Offline</em></b>
+                                <small>Meet the doctor at the clinic.</small>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" name="Mode" value="Online" form="booking-form" />
+                            <span class="choice-body">
+                                <span class="choice-ico" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="3" /><path d="M15 10.5 21 7v10l-6-3.5" /></svg>
+                                </span>
+                                <b>Online video consultation <em>Live video</em></b>
+                                <small>Talk to the doctor from home in a video call.</small>
+                            </span>
+                        </label>
+                    </div>
+                </div>
+
                 <div>
                     <label class="eyebrow bk-lbl" for="bk-type">Visit type</label>
                     <select id="bk-type" name="Type" form="booking-form" class="bk-select">
@@ -56,6 +92,35 @@
                         <option value="Emergency">Emergency</option>
                     </select>
                 </div>
+
+                <div class="bk-fieldset">
+                    <span class="eyebrow bk-lbl" id="bk-pay-lbl">Payment method</span>
+                    <div class="choices choices-3" role="radiogroup" aria-labelledby="bk-pay-lbl">
+                        <label class="choice">
+                            <input type="radio" name="PaymentMethod" value="Cash" form="booking-form" checked />
+                            <span class="choice-body">
+                                <b>Cash at clinic</b>
+                                <small>Pay at reception on the day of your visit.</small>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" name="PaymentMethod" value="Card" form="booking-form" />
+                            <span class="choice-body">
+                                <b>Card online</b>
+                                <small>Pay now in the demo checkout.</small>
+                            </span>
+                        </label>
+                        <label class="choice">
+                            <input type="radio" name="PaymentMethod" value="Wallet" form="booking-form" />
+                            <span class="choice-body">
+                                <b>Wallet online</b>
+                                <small>Pay now in the demo checkout.</small>
+                            </span>
+                        </label>
+                    </div>
+                    <p class="bk-hint">Card and wallet use a simulated demo checkout — no real money is taken and card details are never stored.</p>
+                </div>
+
                 <div>
                     <label class="eyebrow bk-lbl" for="bk-reason">Note for the doctor (optional)</label>
                     <textarea id="bk-reason" name="Reason" form="booking-form" maxlength="500" rows="3" placeholder="Reason for the visit…"></textarea>
@@ -77,6 +142,11 @@
                     <div class="row"><span>Doctor</span><b>@d.Name</b></div>
                     <div class="row"><span>Specialty</span><b>@d.Specialty</b></div>
                     <div class="row"><span>Location</span><b>@d.City</b></div>
+                    @if (Model.RescheduleId is null)
+                    {
+                        <div class="row"><span>Mode</span><b class="flip" id="tkmode">In-clinic</b></div>
+                        <div class="row"><span>Payment</span><b class="flip" id="tkpay">Cash at clinic</b></div>
+                    }
                     <div class="row"><span>Fee</span><b>@d.Fee.ToString("0") EGP</b></div>
                 </div>
             </div>
@@ -94,7 +164,7 @@
         <div class="tk-actions">
             @if (Model.RescheduleId is int rid)
             {
-                <form id="booking-form" method="post" asp-controller="Appointments" asp-action="Reschedule">
+                <form id="booking-form" method="post" asp-controller="Appointments" asp-action="RescheduleConfirm">
                     <input type="hidden" name="AppointmentId" value="@rid" />
                     <input type="hidden" name="Start" id="dlg-start" value="@Model.PrefillStartUtc" />
                     <button class="btn dark bk-submit" id="confirm-btn" type="submit" disabled>Confirm new time</button>

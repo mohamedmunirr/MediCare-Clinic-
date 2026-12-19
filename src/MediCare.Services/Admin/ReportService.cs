@@ -4,6 +4,7 @@ using MediCare.Data.Enums;
 using MediCare.Services.Contracts.Admin;
 using MediCare.Services.Contracts.Common;
 using MediCare.Services.Contracts.Dtos;
+using MediCare.Services.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 namespace MediCare.Services.Admin;
@@ -14,30 +15,39 @@ namespace MediCare.Services.Admin;
 public class ReportService : IReportService
 {
     private readonly ApplicationDbContext _db;
-    private readonly TimeProvider _clock;
+    private readonly IClinicClock _clock;
 
-    public ReportService(ApplicationDbContext db, TimeProvider? clock = null)
+    public ReportService(ApplicationDbContext db, IClinicClock? clock = null)
     {
         _db = db;
-        _clock = clock ?? TimeProvider.System;
+        _clock = clock ?? new ClinicClock();
     }
 
-    private static (DateTime From, DateTime To) YearRange(int year) =>
-        (new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Utc), new DateTime(year + 1, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+    // A report year is the Cairo clinic year: 1 Jan 00:00 clinic time to the next 1 Jan 00:00 clinic time, as UTC.
+    private (DateTime FromUtc, DateTime ToUtc) YearRange(int year) =>
+        (_clock.ToUtc(new DateOnly(year, 1, 1), TimeSpan.Zero), _clock.ToUtc(new DateOnly(year + 1, 1, 1), TimeSpan.Zero));
 
     // Primary specialization name, or the first one, or "Unassigned".
-    private IQueryable<ReportMath.PaymentRow> PaymentRows(DateTime from, DateTime to) =>
+    private IQueryable<ReportMath.PaymentRow> PaymentRowsUtc(DateTime fromUtc, DateTime toUtc) =>
         _db.Payments.AsNoTracking()
-            .Where(p => p.Type == PaymentType.ConsultationFee && p.Appointment.StartUtc >= from && p.Appointment.StartUtc < to)
+            .Where(p => p.Type == PaymentType.ConsultationFee && p.Appointment.StartUtc >= fromUtc && p.Appointment.StartUtc < toUtc
+                && p.Appointment.Status != AppointmentStatus.Cancelled && p.Appointment.Status != AppointmentStatus.Rejected)
             .Select(p => new ReportMath.PaymentRow(p.Appointment.StartUtc, p.Status, p.Amount,
                 p.Appointment.Doctor.DoctorSpecializations.OrderByDescending(s => s.IsPrimary).Select(s => s.Specialization.Name).FirstOrDefault() ?? "Unassigned"));
 
+    // ReportMath buckets by calendar year/month, so rows are handed over in clinic-local time.
+    private async Task<List<ReportMath.PaymentRow>> PaymentRowsAsync(DateTime fromUtc, DateTime toUtc, CancellationToken ct) =>
+        (await PaymentRowsUtc(fromUtc, toUtc).ToListAsync(ct))
+            .Select(p => p with { AppointmentStartUtc = _clock.ToClinicTime(p.AppointmentStartUtc) })
+            .ToList();
+
     public async Task<IReadOnlyList<MonthlyPoint>> MonthlyAppointmentsAsync(int year, CancellationToken ct = default)
     {
-        var (from, to) = YearRange(year);
-        var visits = await _db.Appointments.AsNoTracking().Where(a => a.StartUtc >= from && a.StartUtc < to)
+        var (fromUtc, toUtc) = YearRange(year);
+        var visitRows = await _db.Appointments.AsNoTracking().Where(a => a.StartUtc >= fromUtc && a.StartUtc < toUtc)
             .Select(a => new ReportMath.VisitRow(a.StartUtc)).ToListAsync(ct);
-        var payments = await PaymentRows(from, to).ToListAsync(ct);
+        var visits = visitRows.Select(v => new ReportMath.VisitRow(_clock.ToClinicTime(v.StartUtc)));
+        var payments = await PaymentRowsAsync(fromUtc, toUtc, ct);
         return ReportMath.Monthly(year, visits, payments);
     }
 
@@ -68,15 +78,15 @@ public class ReportService : IReportService
     {
         var people = await _db.PatientProfiles.AsNoTracking()
             .Select(p => new ReportMath.PersonRow(p.Gender, p.DateOfBirth)).ToListAsync(ct);
-        return ReportMath.Demographics(people, DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime));
+        return ReportMath.Demographics(people, _clock.ClinicDate(_clock.UtcNow));
     }
 
     public async Task<RevenueReportDto> RevenueAsync(int year, CancellationToken ct = default)
     {
-        var (from, to) = YearRange(year);
-        return ReportMath.Revenue(year, await PaymentRows(from, to).ToListAsync(ct));
+        var (fromUtc, toUtc) = YearRange(year);
+        return ReportMath.Revenue(year, await PaymentRowsAsync(fromUtc, toUtc, ct));
     }
 
     public Task<ServiceResult<byte[]>> ExportAsync(string format, int year, CancellationToken ct = default) =>
-        ReportExporter.ExportAsync(this, format, year, ct);
+        ReportExporter.ExportAsync(this, format, year, ct, _clock);
 }

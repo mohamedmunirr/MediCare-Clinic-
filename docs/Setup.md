@@ -54,8 +54,9 @@ Open <https://localhost:7100>. In this mode sign in with the role switcher (`/De
    | Doctor (pending approval) | `karim.zaki@medicare.local` |
    | Patient | `ahmed@example.com` |
 
-To start again from a clean database: `dotnet ef database drop --project src/MediCare.Data --startup-project src/MediCare.Web`,
-then run the app. More in [Database/README.md](Database/README.md).
+To start again from a clean database: `dotnet ef database drop --project src/MediCare.Data --startup-project src/MediCare.Web --force`,
+then run the app. Seeding only fills an empty database, so an existing database keeps its old demo rows until it is dropped.
+More in [Database/README.md](Database/README.md).
 
 ## 4. Optional integrations
 
@@ -83,10 +84,11 @@ GitHub Actions (`.github/workflows/ci.yml`) builds and tests every push and pull
 
 | Problem | Fix |
 |---|---|
-| `NotReady` exception at start-up | A `UseFakeXxx` flag is `false` for a feature whose real service is not built yet (WorkingHours, MedicalRecord, Prescription). Set it back to `true`. |
+| `NotReady` exception at start-up | A `UseFakeXxx` flag is `false` for a feature with no real implementation in that build. All current features have real implementations; use `true` only to select the in-memory Fake for a demo. |
 | Cannot connect to `(localdb)` on macOS / Linux | LocalDB is Windows only; use the Docker option. |
 | `The Cairo time zone was not found` | Install time zone data (`apt install tzdata` on Linux). |
-| Sign-in says the doctor is pending | Approve the doctor in Admin → Doctors first. |
+| Sign-in says the doctor is pending | Approve the doctor at `/Admin/Doctors` first (or turn off Admin Settings → **Approve new doctors manually** so new doctor signups are approved and signed in automatically). |
+| Old demo data or an old page layout after an update | Drop the LocalDB database with the command above and run the app to reseed; then refresh the site (static assets are versioned). The site stores only `mc.theme` in localStorage and `mc.tab` in sessionStorage. |
 | HTTPS certificate warning | `dotnet dev-certs https --trust`. |
 
 ## Uploaded images (doctor photos, home page banners)

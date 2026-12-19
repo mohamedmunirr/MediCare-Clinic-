@@ -804,25 +804,6 @@ label.it{cursor:pointer}
         color: var(--err-t);
     }
 
-#p-sched .vac-two {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
-    margin-top: 10px;
-}
-
-    #p-sched .vac-two .inp {
-        width: 100%;
-        min-width: 0;
-        border: 0;
-        background: var(--field);
-        border-radius: 14px;
-        padding: 10px 12px;
-        font-size: 13px;
-        color: var(--text);
-        margin: 4px 0 0;
-    }
-
 #p-sched .wk-nav {
     display: inline-flex;
     gap: 6px;

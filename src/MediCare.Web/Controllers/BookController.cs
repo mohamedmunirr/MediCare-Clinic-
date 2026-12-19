@@ -1,4 +1,5 @@
 using System.Globalization;
+using MediCare.Data.Enums;
 using MediCare.Services.Contracts.Booking;
 using MediCare.Services.Contracts.Common;
 using MediCare.Services.Contracts.Dtos;
@@ -15,12 +16,14 @@ public class BookController : Controller
 {
     private readonly IDoctorDiscoveryService _discovery;
     private readonly IAppointmentService _appointments;
+    private readonly IPaymentService _payments;
     private readonly IClinicClock _clock;
 
-    public BookController(IDoctorDiscoveryService discovery, IAppointmentService appointments, IClinicClock clock)
+    public BookController(IDoctorDiscoveryService discovery, IAppointmentService appointments, IPaymentService payments, IClinicClock clock)
     {
         _discovery = discovery;
         _appointments = appointments;
+        _payments = payments;
         _clock = clock;
     }
 
@@ -55,31 +58,42 @@ public class BookController : Controller
             return Redirect($"/Book/{input.DoctorId}");
         }
 
-        var result = await _appointments.BookAsync(new BookAppointmentRequest(input.DoctorId, patientId.Value, startUtc, input.Type, input.Reason), ct);
+        var result = await _appointments.BookAsync(
+            new BookAppointmentRequest(input.DoctorId, patientId.Value, startUtc, input.Type, input.Reason, input.Mode, input.PaymentMethod), ct);
         if (!result.Success)
         {
-            var errMsg = BookingMessages.For(result.ErrorCode);
+            var errMsg = ErrorMessages.For(result);
             if (isAjax) return BadRequest(new { success = false, message = errMsg });
             TempData.Error(errMsg);
             return Redirect($"/Book/{input.DoctorId}");
         }
 
-        var localWhen = _clock.ToClinicTime(result.Data!.StartUtc)
+        var booked = result.Data!;
+        var localWhen = _clock.ToClinicTime(booked.StartUtc)
             .ToString("ddd d MMM, HH:mm", CultureInfo.InvariantCulture);
-        var successMsg = $"Booking received (Ref MC-{result.Data.Id}) \u2014 {result.Data.DoctorName} on {localWhen}. The doctor will confirm your request.";
+        var modeNote = booked.Mode == ConsultationMode.Online ? " Online video consultation." : "";
+        var successMsg = $"Booking received (Ref {booked.BookingReference}) \u2014 {booked.DoctorName} on {localWhen}.{modeNote} The doctor will confirm your request.";
+
+        // Card and wallet bookings go straight to the simulated checkout; cash is paid at the clinic.
+        var checkoutUrl = input.PaymentMethod is PaymentMethod.Card or PaymentMethod.Wallet
+            ? Url.Action(nameof(PaymentsController.Checkout), "Payments", new { id = booked.Id })
+            : null;
 
         if (isAjax)
         {
             return Ok(new
             {
                 success = true,
-                reference = $"MC-{result.Data.Id}",
-                message = successMsg
+                reference = booked.BookingReference,
+                message = successMsg,
+                redirectUrl = checkoutUrl
             });
         }
 
+        if (checkoutUrl is not null) return Redirect(checkoutUrl);
+
         TempData.Success(successMsg);
-        return RedirectToAction(nameof(Confirmation), new { id = result.Data.Id });
+        return RedirectToAction(nameof(Confirmation), new { id = booked.Id });
     }
 
     [HttpGet("Book/Confirmation/{id:int}")]
@@ -87,8 +101,17 @@ public class BookController : Controller
     {
         var result = await _appointments.GetByIdAsync(id, ct);
         if (!result.Success) return NotFound();
-        if (result.Data!.PatientId != User.GetPatientId()) return Forbid();
+        var patientId = User.GetPatientId();
+        if (result.Data!.PatientId != patientId) return Forbid();
+
+        PaymentDto? payment = null;
+        if (patientId is int pid)
+        {
+            var paymentResult = await _payments.GetForAppointmentAsync(id, pid, ct);
+            if (paymentResult.Success) payment = paymentResult.Data;
+        }
+
         var local = _clock.ToClinicTime(result.Data.StartUtc).ToString("dddd d MMMM yyyy, HH:mm", CultureInfo.InvariantCulture);
-        return View(new ConfirmationViewModel(result.Data, local));
+        return View(new ConfirmationViewModel(result.Data, local, payment));
     }
 }

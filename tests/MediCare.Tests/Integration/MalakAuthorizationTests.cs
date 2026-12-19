@@ -110,7 +110,7 @@ public class MalakAuthorizationTests : IClassFixture<MediCareWebFactory>
     {
         using var client = _factory.CreateHttpsClient();
 
-        var signedIn = await (await client.As(Roles.Patient, "pat-user-1").GetAsync("/Dashboard/Patient")).Content.ReadAsStringAsync();
+        var signedIn = await (await client.As(Roles.Patient, "pat-user-1").GetAsync("/MyCare")).Content.ReadAsStringAsync();
         var anonymous = await (await client.AsAnonymous().GetAsync("/Account/Login")).Content.ReadAsStringAsync();
 
         Assert.Contains("data-bell", signedIn);
@@ -124,9 +124,9 @@ public class MalakAuthorizationTests : IClassFixture<MediCareWebFactory>
 
 
     [Theory]
-    [InlineData(Roles.Patient, "pat-user-1", "/Dashboard/Patient")]
+    [InlineData(Roles.Patient, "pat-user-1", "/MyCare")]
     [InlineData(Roles.Doctor, "doc-user-1", "/Dashboard/Doctor")]
-    [InlineData(Roles.Admin, "dev-admin", "/Dashboard/Admin")]
+    [InlineData(Roles.Admin, "dev-admin", "/Admin/Overview")]
     public async Task Legacy_notifications_url_redirects_to_the_role_dashboard(string role, string userId, string expectedPath)
     {
         using var client = _factory.CreateHttpsClient(allowAutoRedirect: false);

@@ -22,10 +22,14 @@ person creates their own):
 
 - `MigrateOnStart` applies migrations, then seeds roles (Patient, Doctor, Admin), the 4 specializations and the ClinicSettings row.
 - `SeedDemoData` also seeds, only into an empty database, everything in `Seed/DemoData.cs`: 1 admin, 9 doctors
-  (1-6 Approved, 7 Pending, 8 Rejected, 9 Suspended), 14 patients (6 inactive), working hours, about 430
-  appointments over 12 months and their payments. Ids match the Fakes (`FakeStore` reads the same `DemoData`).
+  (1-6 Approved, 7 Pending, 8 Rejected, 9 Suspended), 14 patients (6 inactive), working hours, a small appointment
+  set (5 future visits #1-#5 and 3 past visits #6-#8 for testing) and their payments. Ids match the Fakes
+  (`FakeStore` reads the same `DemoData`).
 - Every demo account uses the dev-only password `Demo@12345` (`DbSeeder.DemoPassword`). The admin is `admin@medicare.local`.
-- To reseed, drop the database: `dotnet ef database drop --project src/MediCare.Data --startup-project src/MediCare.Web`.
+- To reseed, drop the database: `dotnet ef database drop --project src/MediCare.Data --startup-project src/MediCare.Web --force`,
+  then run the app again. Seeding only fills an empty database, so an existing database keeps its old rows.
+- Browser storage is limited to the UI preferences `mc.theme` (localStorage) and `mc.tab` (sessionStorage); static
+  assets carry version query strings, so a normal refresh picks up new CSS/JS after an update.
 
 The default connection string uses LocalDB. For Docker SQL Server, override `ConnectionStrings:Default` with User Secrets
 (never commit a connection string with a password):

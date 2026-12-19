@@ -1,5 +1,6 @@
 using MediCare.Data.Enums;
 using MediCare.Services.Contracts.Accounts;
+using MediCare.Services.Contracts.Admin;
 using MediCare.Services.Contracts.Common;
 using MediCare.Services.Contracts.Doctors;
 using MediCare.Services.Contracts.Dtos;
@@ -12,11 +13,13 @@ public class FakeAccountService : FakeBase, IAccountService
 {
     private readonly FakeStore _s;
     private readonly IDoctorProfileService _doctors;
+    private readonly IClinicSettingsService? _settings;
 
-    public FakeAccountService(FakeStore s, IDoctorProfileService doctors)
+    public FakeAccountService(FakeStore s, IDoctorProfileService doctors, IClinicSettingsService? settings = null)
     {
         _s = s;
         _doctors = doctors;
+        _settings = settings;
     }
 
     public Task<ServiceResult<string>> RegisterPatientAsync(RegisterPatientRequest r, CancellationToken ct = default)
@@ -55,6 +58,21 @@ public class FakeAccountService : FakeBase, IAccountService
         if (!created.Success)
             return ServiceResult<string>.Fail(created.ErrorCode ?? ErrorCodes.Invalid,
                 created.Message ?? "Could not create the doctor profile.");
+
+        // Admin Settings: ApproveDoctorsManually = false approves new doctor registrations immediately.
+        var approveManually = _s.Settings.ApproveDoctorsManually;
+        if (_settings is not null)
+        {
+            try { approveManually = (await _settings.GetAsync(ct)).ApproveDoctorsManually; }
+            catch (Exception ex) when (ex is not OperationCanceledException) { /* keep the store setting */ }
+        }
+        if (!approveManually)
+        {
+            var approved = await _doctors.SetStatusAsync(created.Data, DoctorStatus.Approved, ct);
+            if (!approved.Success)
+                return ServiceResult<string>.Fail(approved.ErrorCode ?? ErrorCodes.Invalid,
+                    approved.Message ?? "Could not approve the doctor profile.");
+        }
 
         lock (_s.Lock)
         {
@@ -95,9 +113,9 @@ public class FakeAccountService : FakeBase, IAccountService
 
         var path = account.Role switch
         {
-            Roles.Patient => "/Dashboard/Patient",
+            Roles.Patient => "/",
             Roles.Doctor => "/Dashboard/Doctor",
-            Roles.Admin => "/Dashboard/Admin",
+            Roles.Admin => "/Admin/Overview",
             _ => "/"
         };
 

@@ -19,7 +19,7 @@ Live Gallery (Development only): `/dev/ui-kit` (returns `404` outside `Developme
 
 ## 2. Design Tokens (Light & Dark Themes)
 
-All colors must reference CSS custom properties in `wwwroot/css/ui-kit.css` (never hard-code hex values inside Razor views). Dark mode automatically respects `prefers-color-scheme: dark` and can be toggled manually via `[data-ui-theme-toggle]` (`data-theme="light|dark"` stored in `localStorage["mc.theme"]`).
+All colors must reference CSS custom properties in `wwwroot/css/ui-kit.css` (never hard-code hex values inside Razor views). The header brand and `<title>` use the clinic name configured in Admin Settings (`ClinicName`). When Admin Settings → **Allow dark mode** is on, dark mode respects `prefers-color-scheme: dark` and can be toggled manually via `[data-ui-theme-toggle]` (`data-theme="light|dark"` stored in `localStorage["mc.theme"]`). When **Allow dark mode** is off, the layout forces `data-theme="light"` and `<meta name="color-scheme" content="light">`, hides the toggle, and does not read/write `mc.theme`.
 
 | Token | Light Mode (`:root[data-theme="light"]`) | Dark Mode (`:root[data-theme="dark"]`) | Usage |
 |---|---|---|---|
@@ -43,7 +43,7 @@ All colors must reference CSS custom properties in `wwwroot/css/ui-kit.css` (nev
 
 ## 3. Shared Component Standards (`docs/UI-KIT.md`)
 
-1. **Top Navigation Bar (`.bar`, `_Nav.cshtml`):** Sticky pill header with `.logo` arch cross mark, sliding `.tab-dot` active indicator, theme toggle, notification bell (`_NotificationBell`), and role-scoped links.
+1. **Top Navigation Bar (`.bar`, `_Nav.cshtml`):** Clinic name from Admin Settings (`ClinicName`), role-scoped links, and the top bar's theme toggle (rendered only when Admin Settings → **Allow dark mode** is on) and notification bell (`_NotificationBell`).
 2. **Cards & KPIs (`.ui-card`, `_UiKpi.cshtml`):** `30px` radius on main cards, `.ui-card--flat` (`--field`) for nested tiles. KPI tones: `blue`, `sky`, `caramel`, `sand`.
 3. **Status Pills (`_UiStatus.cshtml`):** Always show status **text** alongside color and icon prefix (`✓`, `…`, `✕`, `●`) so meaning never relies on color alone.
 4. **Picker Panel (`_UiPicker.cshtml`):** Native `<dialog class="ui-modal ui-picker">` with title, Reset, Close (`×`), and checked `✓` indicator; falls back to `<noscript><select>` when JavaScript is disabled.
@@ -64,7 +64,7 @@ All colors must reference CSS custom properties in `wwwroot/css/ui-kit.css` (nev
   - Visible `:focus-visible` (`2px solid var(--blue)`) must never be removed.
   - Every form input/select/textarea must have an explicit `<label>` (`for="..."`) or `aria-labelledby`.
   - Animations respect `@media (prefers-reduced-motion: reduce)`.
-- **Clinic Time Display:** Always format UTC instants using `IClinicClock.ToClinicTime(...)` (Africa/Cairo) and label Cairo clinic time where helpful.
+- **Clinic Time Display:** Always format UTC instants using `IClinicClock.ToClinicTime(...)` (Africa/Cairo) and label Cairo clinic time where helpful. Admin report years, month buckets, demographics ages and export timestamps also use Cairo clinic time.
 - **Prescription Print (`@media print`):**
   - Prescriptions print cleanly in HTML (`window.print()` via `data-ui-print`) with `.noprint` hiding header, navigation, history cards, modals, and toasts, and high-contrast black-on-white overrides on `.rx-sheet`.
   - Per project specification, prescriptions do **not** offer PDF export (PDF/Excel export is reserved for Admin Reports).

@@ -1,6 +1,6 @@
 /* MediCare UI kit behaviour (owner: Natalie). Vanilla JS, no dependencies.
    Everything here is progressive enhancement: pages still work, with plainer controls, when it does not run.
-   Public API: window.MediCareUi.toast(message, { tone: "ok" | "err", timeout }) and window.MediCareUi.confirm(options). */
+   Public API: window.MediCareUi.toast(message, { tone: "ok" | "err", timeout, link }) and window.MediCareUi.confirm(options). */
 (function () {
   "use strict";
 
@@ -94,12 +94,27 @@
     }
     return host;
   }
+  function safeLocalLink(link) {
+    if (typeof link !== "string" || link.length === 0 || link.charAt(0) !== "/" || link.indexOf("//") === 0) return null;
+    try {
+      var parsed = new URL(link, window.location.origin);
+      if (parsed.origin !== window.location.origin) return null;
+      return parsed.pathname + parsed.search + parsed.hash;
+    } catch (e) {
+      return null;
+    }
+  }
   function toast(message, options) {
     options = options || {};
     var tone = options.tone === "err" ? "err" : "ok";
+    var localLink = safeLocalLink(options.link);
     var el = document.createElement("div");
-    el.className = "ui-toast ui-toast--" + tone;
-    el.setAttribute("role", tone === "err" ? "alert" : "status");
+    el.className = "ui-toast ui-toast--" + tone + (localLink ? " ui-toast--clickable" : "");
+    el.setAttribute("role", localLink ? "link" : (tone === "err" ? "alert" : "status"));
+    if (localLink) {
+      el.tabIndex = 0;
+      el.title = options.linkTitle || "Open";
+    }
 
     var text = document.createElement("span");
     text.className = "ui-toast__text";
@@ -109,6 +124,13 @@
     close.setAttribute("aria-label", "Dismiss message");
     close.textContent = "\u00D7";
     el.appendChild(text);
+    if (localLink) {
+      var cta = document.createElement("span");
+      cta.className = "ui-toast__cta";
+      cta.setAttribute("aria-hidden", "true");
+      cta.textContent = "Open \u2192";
+      el.appendChild(cta);
+    }
     el.appendChild(close);
     toastHost().appendChild(el);
 
@@ -119,7 +141,17 @@
       window.setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, reduceMotion.matches ? 0 : 220);
     }
     function arm() { timer = window.setTimeout(dismiss, options.timeout || (tone === "err" ? 9000 : 4500)); }
-    close.addEventListener("click", dismiss);
+    close.addEventListener("click", function (event) { event.stopPropagation(); dismiss(); });
+    if (localLink) {
+      el.addEventListener("click", function () { window.location.assign(localLink); });
+      el.addEventListener("keydown", function (event) {
+        if (event.target === close) return;
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          window.location.assign(localLink);
+        }
+      });
+    }
     el.addEventListener("mouseenter", function () { window.clearTimeout(timer); });
     el.addEventListener("mouseleave", arm);
     el.addEventListener("focusin", function () { window.clearTimeout(timer); });

@@ -62,6 +62,10 @@
             @if (!string.IsNullOrWhiteSpace(heroImageUrl))
             {
                 <img class="proto-hphoto__img" src="@heroImageUrl" alt="" />
+                @if (!string.IsNullOrWhiteSpace(secondaryImageUrl))
+                {
+                    <img class="proto-hphoto__img proto-hphoto__img--swap" src="@secondaryImageUrl" alt="" />
+                }
             }
             else
             {
@@ -72,7 +76,7 @@
                 <span class="proto-arch proto-arch--md"></span>
             }
 
-            @if (!string.IsNullOrWhiteSpace(secondaryImageUrl))
+            @if (string.IsNullOrWhiteSpace(heroImageUrl) && !string.IsNullOrWhiteSpace(secondaryImageUrl))
             {
                 <img class="proto-hphoto__thumb" src="@secondaryImageUrl" alt="" />
             }
@@ -95,64 +99,63 @@
         <a class="ui-link" href="/">See all doctors &rarr;</a>
     </div>
 
-@if (Model.Error is not null)
-{
-    @await Html.PartialAsync("_UiState", UiStateModel.Error("We could not load the doctors", Model.Error, "Try again", retryUrl))
-}
-else if (doctors.Items.Count == 0)
-{
-    @await Html.PartialAsync("_UiState", Model.HasFilters
-            ? UiStateModel.Empty("No doctors match your search", "Try another specialty, a nearby city or a different day.", "Clear search", "/")
-            : UiStateModel.Empty("No doctors are listed yet", "Approved doctors will appear here. Please check back soon."))
-}
-else
-{
-    <ul class="home-grid">
-        @foreach (var d in doctors.Items)
-        {
-            <li>
-                <article class="ui-card doc-card">
-                    <div class="doc-card__top">
-                        <span class="doc-arch" aria-hidden="true">
-                            @if (!string.IsNullOrWhiteSpace(d.ImageUrl))
-                            {
-                                <img class="doc-arch__img" src="@d.ImageUrl" alt="" />
-                            }
-                            else
-                            {
-                                <span>@d.Name.Initials()</span>
-                            }
-                        </span>
-                        <div>
-                            <h3 class="doc-card__name">@d.Name</h3>
-                            <p class="doc-card__spec muted">@d.Specialty, @d.City</p>
-                        </div>
-                    </div>
-                    <dl class="doc-card__facts">
-                        <div><dt>Consultation</dt><dd>@d.Fee.ToString("0.##") EGP</dd></div>
-                        <div>
-                            <dt>@(Model.Filter.Date is null ? "Next opening" : "First opening")</dt>
-                            <dd>
-                                @if (d.NextSlotUtc is DateTime next)
+    @if (Model.Error is not null)
+    {
+        @await Html.PartialAsync("_UiState", UiStateModel.Error("We could not load the doctors", Model.Error, "Try again", retryUrl))
+    }
+    else if (doctors.Items.Count == 0)
+    {
+        @await Html.PartialAsync("_UiState", Model.HasFilters
+                ? UiStateModel.Empty("No doctors match your search", "Try another specialty, a nearby city or a different day.", "Clear search", "/")
+                : UiStateModel.Empty("No doctors are listed yet", "Approved doctors will appear here. Please check back soon."))
+    }
+    else
+    {
+        <ul class="home-grid">
+            @foreach (var d in doctors.Items)
+            {
+                <li>
+                    <article class="ui-card doc-card">
+                        <div class="doc-card__top">
+                            <span class="doc-arch" aria-hidden="true">
+                                @if (!string.IsNullOrWhiteSpace(d.ImageUrl))
                                 {
-                                    @Clock.ToClinicTime(next).ToString("ddd d MMM, HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                                    <img class="doc-arch__img" src="@d.ImageUrl" alt="" />
                                 }
                                 else
                                 {
-                                    <span class="muted">None in 2 weeks</span>
+                                    <span>@d.Name.Initials()</span>
                                 }
-                            </dd>
+                            </span>
+                            <div>
+                                <h3 class="doc-card__name">@d.Name</h3>
+                                <p class="doc-card__spec muted">@d.Specialty, @d.City</p>
+                            </div>
                         </div>
-                    </dl>
-                    <div class="d-flex flex-wrap gap-2">
-                        <a class="btn blue flex-fill" href="/Book/@d.Id" aria-label="Book an appointment with @d.Name">Book appointment</a>
-                        <a class="btn soft flex-fill" asp-controller="DoctorProfiles" asp-action="Profile" asp-route-id="@d.Id" aria-label="View profile of @d.Name">View profile</a>
-                    </div>
-                </article>
-            </li>
-        }
-    </ul>
-    @await Html.PartialAsync("_Pager", new PagerModel(doctors.Page, doctors.PageSize, doctors.Total))
-}
+                        <dl class="doc-card__facts">
+                            <div><dt>Consultation</dt><dd>@d.Fee.ToString("0.##") EGP</dd></div>
+                            <div>
+                                <dt>@(Model.Filter.Date is null ? "Next opening" : "First opening")</dt>
+                                <dd>
+                                    @if (d.NextSlotUtc is DateTime next)
+                                    {
+                                        @Clock.ToClinicTime(next).ToString("ddd d MMM, HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">None in 2 weeks</span>
+                                    }
+                                </dd>
+                            </div>
+                        </dl>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn blue flex-fill" href="/Book/@d.Id" aria-label="Book an appointment with @d.Name">Book appointment</a>
+                            <a class="btn soft flex-fill" asp-controller="DoctorProfiles" asp-action="Profile" asp-route-id="@d.Id" aria-label="View profile of @d.Name">View profile</a>
+                        </div>
+                    </article>
+                </li>
+            }
+        </ul>
+        @await Html.PartialAsync("_Pager", new PagerModel(doctors.Page, doctors.PageSize, doctors.Total))
+    }
 </section>
-

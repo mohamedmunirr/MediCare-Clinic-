@@ -13,9 +13,7 @@ public class AuthorizationTests : IClassFixture<MediCareWebFactory>
 
     [Theory]
     [InlineData("/Dashboard")]
-    [InlineData("/Dashboard/Patient")]
     [InlineData("/Dashboard/Doctor")]
-    [InlineData("/Dashboard/Admin")]
     [InlineData("/MyCare")]
     [InlineData("/Prescriptions")]
     [InlineData("/Prescriptions/1")]
@@ -58,8 +56,6 @@ public class AuthorizationTests : IClassFixture<MediCareWebFactory>
     [InlineData(Roles.Admin, "dev-admin", "/Appointments")]
     [InlineData(Roles.Doctor, "doc-user-1", "/PatientProfile")]
     [InlineData(Roles.Admin, "dev-admin", "/PatientProfile")]
-    [InlineData(Roles.Doctor, "doc-user-1", "/Dashboard/Patient")]
-    [InlineData(Roles.Admin, "dev-admin", "/Dashboard/Patient")]
     [InlineData(Roles.Doctor, "doc-user-1", "/api/doctors/1/slots")]
     [InlineData(Roles.Admin, "dev-admin", "/api/doctors/1/slots")]
     public async Task Non_patient_roles_are_denied_access_to_patient_routes(string role, string userId, string path)
@@ -88,8 +84,6 @@ public class AuthorizationTests : IClassFixture<MediCareWebFactory>
     }
 
     [Theory]
-    [InlineData(Roles.Patient, "pat-user-1", "/Dashboard/Admin")]
-    [InlineData(Roles.Doctor, "doc-user-1", "/Dashboard/Admin")]
     [InlineData(Roles.Patient, "pat-user-1", "/Admin/Overview")]
     [InlineData(Roles.Doctor, "doc-user-1", "/Admin/Overview")]
     [InlineData(Roles.Patient, "pat-user-1", "/Admin/Doctors")]

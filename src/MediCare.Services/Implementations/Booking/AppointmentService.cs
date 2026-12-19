@@ -43,7 +43,7 @@ public class AppointmentService : IAppointmentService
     private static AppointmentDto Map(Appointment a) => new(
         a.Id, a.BookingReference, a.DoctorId, a.Doctor.User.FullName,
         a.Doctor.DoctorSpecializations.OrderByDescending(x => x.IsPrimary).Select(x => x.Specialization.Name).FirstOrDefault() ?? "",
-        a.PatientId, a.Patient.User.FullName, a.StartUtc, a.EndUtc, a.Status, a.Type, a.Reason, a.Fee);
+        a.PatientId, a.Patient.User.FullName, a.StartUtc, a.EndUtc, a.Status, a.Type, a.Reason, a.Fee, a.Mode);
 
     private static DateTime AsUtc(DateTime d) => d.Kind == DateTimeKind.Local ? d.ToUniversalTime() : DateTime.SpecifyKind(d, DateTimeKind.Utc);
 
@@ -81,6 +81,29 @@ public class AppointmentService : IAppointmentService
         _ => false
     };
 
+    // Keeps the consultation-fee payment in step with the visit, saved in the same transaction as the status change:
+    // completing a visit collects a Pending payment (cash at reception or an online payment not paid yet);
+    // cancelling/rejecting a visit refunds a payment that was already paid online.
+    private async Task SyncPaymentAsync(int appointmentId, AppointmentStatus to, CancellationToken ct)
+    {
+        if (to is not (AppointmentStatus.Completed or AppointmentStatus.Cancelled or AppointmentStatus.Rejected)) return;
+        var payments = await _db.Payments
+            .Where(p => p.AppointmentId == appointmentId && p.Type == PaymentType.ConsultationFee)
+            .ToListAsync(ct);
+        foreach (var p in payments)
+        {
+            if (to == AppointmentStatus.Completed && p.Status == PaymentStatus.Pending)
+            {
+                p.Status = PaymentStatus.Paid;
+                p.PaidAtUtc = _clock.UtcNow;
+            }
+            else if (to is AppointmentStatus.Cancelled or AppointmentStatus.Rejected && p.Status == PaymentStatus.Paid)
+            {
+                p.Status = PaymentStatus.Refunded;
+            }
+        }
+    }
+
     private async Task<ServiceResult> TransitionAsync(int id, Func<Appointment, bool> isAllowed, AppointmentStatus to, string? reason,
         NotificationType? notify, bool toPatient, bool toDoctor, CancellationToken ct)
     {
@@ -91,6 +114,7 @@ public class AppointmentService : IAppointmentService
 
         a.Status = to;
         if (!string.IsNullOrWhiteSpace(reason)) a.CancelReason = reason.Trim();
+        await SyncPaymentAsync(a.Id, to, ct);
         await _uow.CompleteAsync(ct);
 
         if (notify is NotificationType type)
@@ -112,6 +136,8 @@ public class AppointmentService : IAppointmentService
     {
         var start = AsUtc(r.StartUtc);
         if (start <= _clock.UtcNow) return ServiceResult<AppointmentDto>.Fail(ErrorCodes.Invalid, "Choose a future time.");
+        if (!Enum.IsDefined(r.Mode) || !Enum.IsDefined(r.PaymentMethod))
+            return ServiceResult<AppointmentDto>.Fail(ErrorCodes.Invalid, "Choose a valid consultation type and payment method.");
 
         var doctor = await _uow.Doctors.Query().FirstOrDefaultAsync(d => d.Id == r.DoctorId && d.Status == DoctorStatus.Approved, ct);
         var patient = await _uow.Patients.Query().FirstOrDefaultAsync(p => p.Id == r.PatientId, ct);
@@ -124,6 +150,16 @@ public class AppointmentService : IAppointmentService
         await using var tx = await _db.Database.BeginTransactionAsync(ct);
         var appointment = _factory.Create(r with { StartUtc = start }, doctor);
         await _uow.Appointments.AddAsync(appointment, ct);
+        // The consultation-fee payment is part of the same transaction as the appointment.
+        _db.Payments.Add(new Payment
+        {
+            Appointment = appointment,
+            Amount = appointment.Fee,
+            DueDateUtc = appointment.StartUtc,
+            Method = r.PaymentMethod,
+            Status = PaymentStatus.Pending,
+            Type = PaymentType.ConsultationFee
+        });
         try
         {
             await _uow.CompleteAsync(ct);
@@ -158,6 +194,9 @@ public class AppointmentService : IAppointmentService
         a.EndUtc = start + length;
         a.Status = AppointmentStatus.Pending;       // the doctor confirms the new time
         a.ReminderSentAtUtc = null;
+        var pendingPayment = await _db.Payments.FirstOrDefaultAsync(p => p.AppointmentId == a.Id
+            && p.Type == PaymentType.ConsultationFee && p.Status == PaymentStatus.Pending, ct);
+        if (pendingPayment is not null) pendingPayment.DueDateUtc = start;
         try
         {
             await _uow.CompleteAsync(ct);

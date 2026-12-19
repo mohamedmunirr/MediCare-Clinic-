@@ -10,7 +10,7 @@ public enum DoctorAdminAction { Approve, Reject, Suspend, Reinstate }
 public interface IAdminDoctorService
 {
     Task<IReadOnlyList<DoctorProfileDto>> ListAsync(DoctorStatus? status, string? search, CancellationToken ct = default);
-    Task<ServiceResult<DoctorProfileDto>> GetAsync(int doctorId, CancellationToken ct = default);
+    Task<ServiceResult<AdminDoctorDetailDto>> GetAsync(int doctorId, CancellationToken ct = default);
 
     // Checks the transition, saves the new status and notifies the doctor. adminUserId is only logged.
     Task<ServiceResult<DoctorStatus>> ApplyAsync(int doctorId, DoctorAdminAction action, string? adminUserId, CancellationToken ct = default);

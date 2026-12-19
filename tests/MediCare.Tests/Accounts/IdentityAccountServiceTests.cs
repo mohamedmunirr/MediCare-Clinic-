@@ -1,11 +1,15 @@
 using MediCare.Data;
 using MediCare.Data.Entities;
 using MediCare.Data.Enums;
+using MediCare.Data.Repositories;
 using MediCare.Services.Accounts;
+using MediCare.Services.Admin;
+using MediCare.Services.Contracts.Admin;
 using MediCare.Services.Contracts.Common;
 using MediCare.Services.Contracts.Doctors;
 using MediCare.Services.Contracts.Dtos;
 using MediCare.Services.Fakes;
+using MediCare.Services.Implementations.Doctors;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -38,7 +42,9 @@ public class IdentityAccountServiceTests : IAsyncLifetime
             options.User.RequireUniqueEmail = true;
         }).AddEntityFrameworkStores<ApplicationDbContext>().AddDefaultTokenProviders();
         services.AddSingleton<FakeStore>();
-        services.AddScoped<IDoctorProfileService, FakeDoctorProfileService>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<IClinicSettingsService, ClinicSettingsService>();
+        services.AddScoped<IDoctorProfileService, DoctorProfileService>();
         services.AddScoped<IdentityAccountService>();
         _provider = services.BuildServiceProvider();
         _db = _provider.GetRequiredService<ApplicationDbContext>();
@@ -46,6 +52,7 @@ public class IdentityAccountServiceTests : IAsyncLifetime
         _db.Roles.Add(new IdentityRole { Id = "role-patient", Name = Roles.Patient, NormalizedName = Roles.Patient.ToUpperInvariant() });
         _db.Roles.Add(new IdentityRole { Id = "role-doctor", Name = Roles.Doctor, NormalizedName = Roles.Doctor.ToUpperInvariant() });
         _db.Roles.Add(new IdentityRole { Id = "role-admin", Name = Roles.Admin, NormalizedName = Roles.Admin.ToUpperInvariant() });
+        _db.Specializations.Add(new Specialization { Id = 1, Name = "Cardiology" });
         await _db.SaveChangesAsync();
         _service = _provider.GetRequiredService<IdentityAccountService>();
     }
@@ -128,5 +135,58 @@ public class IdentityAccountServiceTests : IAsyncLifetime
             "Test Patient", "weak@identity.test", "+201001234567", "alllowercase"));
         Assert.False(result.Success);
         Assert.Empty(await _db.Users.ToListAsync());
+    }
+
+    private static RegisterDoctorRequest DoctorRequest(string email, string license) =>
+        new("Dr Test Doctor", email, "+201001234567", "StrongPass1!", 1, "Cairo", 400m, license);
+
+    [Fact]
+    public async Task RegisterDoctor_stays_pending_when_manual_approval_is_enabled()
+    {
+        var result = await _service.RegisterDoctorAsync(DoctorRequest("manual.doc@identity.test", "LIC-MANUAL-1"));
+
+        Assert.True(result.Success, result.Message);
+        var profile = await _db.DoctorProfiles.AsNoTracking().SingleAsync(d => d.UserId == result.Data);
+        Assert.Equal(DoctorStatus.Pending, profile.Status);
+        Assert.Equal(30, profile.SlotMinutes);
+    }
+
+    [Fact]
+    public async Task RegisterDoctor_uses_clinic_default_slot_setting_while_pending()
+    {
+        _db.ClinicSettings.Add(new ClinicSettings { ClinicName = "MediCare Giza", DefaultSlotMinutes = 15, ApproveDoctorsManually = true });
+        await _db.SaveChangesAsync();
+
+        var result = await _service.RegisterDoctorAsync(DoctorRequest("manual.slot@identity.test", "LIC-SLOT-1"));
+
+        Assert.True(result.Success, result.Message);
+        _db.ChangeTracker.Clear();
+        var profile = await _db.DoctorProfiles.AsNoTracking().SingleAsync(d => d.UserId == result.Data);
+        Assert.Equal(DoctorStatus.Pending, profile.Status);
+        Assert.Equal(15, profile.SlotMinutes);
+    }
+
+    [Fact]
+    public async Task RegisterDoctor_is_approved_immediately_and_uses_clinic_default_slot_when_manual_approval_is_off()
+    {
+        _db.ClinicSettings.Add(new ClinicSettings { ClinicName = "MediCare Giza", DefaultSlotMinutes = 20, ApproveDoctorsManually = false });
+        await _db.SaveChangesAsync();
+
+        var result = await _service.RegisterDoctorAsync(DoctorRequest("auto.doc@identity.test", "LIC-AUTO-1"));
+
+        Assert.True(result.Success, result.Message);
+        _db.ChangeTracker.Clear();
+        var profile = await _db.DoctorProfiles.AsNoTracking().SingleAsync(d => d.UserId == result.Data);
+        Assert.Equal(DoctorStatus.Approved, profile.Status);
+        Assert.Equal(20, profile.SlotMinutes);
+        Assert.Equal("LIC-AUTO-1", profile.LicenseNumber);
+
+        // The admin-only detail carries the newly registered contact and license without widening the public profile DTO.
+        var adminDetail = await _provider.GetRequiredService<IDoctorProfileService>().GetForAdminAsync(profile.Id);
+        Assert.True(adminDetail.Success, adminDetail.Message);
+        Assert.Equal("auto.doc@identity.test", adminDetail.Data!.Email);
+        Assert.Equal("+201001234567", adminDetail.Data.Phone);
+        Assert.Equal("LIC-AUTO-1", adminDetail.Data.LicenseNumber);
+        Assert.Equal(profile.Id, adminDetail.Data.Profile.Id);
     }
 }

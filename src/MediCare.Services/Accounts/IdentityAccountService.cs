@@ -2,6 +2,7 @@ using MediCare.Data;
 using MediCare.Data.Entities;
 using MediCare.Data.Enums;
 using MediCare.Services.Contracts.Accounts;
+using MediCare.Services.Contracts.Admin;
 using MediCare.Services.Contracts.Common;
 using MediCare.Services.Contracts.Doctors;
 using MediCare.Services.Contracts.Dtos;
@@ -18,6 +19,7 @@ public sealed class IdentityAccountService : IAccountService
     private readonly SignInManager<ApplicationUser> _signIn;
     private readonly ApplicationDbContext _db;
     private readonly IDoctorProfileService _doctors;
+    private readonly IClinicSettingsService? _settings;
     private readonly ILogger<IdentityAccountService> _log;
 
     public IdentityAccountService(
@@ -25,13 +27,15 @@ public sealed class IdentityAccountService : IAccountService
         SignInManager<ApplicationUser> signIn,
         ApplicationDbContext db,
         IDoctorProfileService doctors,
-        ILogger<IdentityAccountService> log)
+        ILogger<IdentityAccountService> log,
+        IClinicSettingsService? settings = null)
     {
         _users = users;
         _signIn = signIn;
         _db = db;
         _doctors = doctors;
         _log = log;
+        _settings = settings;
     }
 
     public async Task<ServiceResult<string>> RegisterPatientAsync(RegisterPatientRequest request, CancellationToken ct = default)
@@ -144,6 +148,27 @@ public sealed class IdentityAccountService : IAccountService
                     doctorResult.Message ?? "The doctor profile could not be created.");
             }
 
+            // Admin Settings: ApproveDoctorsManually = false approves new doctor registrations immediately.
+            var approveManually = true;
+            if (_settings is not null)
+            {
+                try { approveManually = (await _settings.GetAsync(ct)).ApproveDoctorsManually; }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _log.LogWarning(ex, "Clinic settings could not be read; the new doctor stays pending approval.");
+                }
+            }
+            if (!approveManually)
+            {
+                var approved = await _doctors.SetStatusAsync(doctorResult.Data, DoctorStatus.Approved, ct);
+                if (!approved.Success)
+                {
+                    await transaction.RollbackAsync(ct);
+                    return ServiceResult<string>.Fail(approved.ErrorCode ?? ErrorCodes.Invalid,
+                        approved.Message ?? "The doctor profile could not be approved automatically.");
+                }
+            }
+
             _db.NotificationPreferences.Add(DefaultPreferences(user.Id));
             await _db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -212,9 +237,9 @@ public sealed class IdentityAccountService : IAccountService
         await _signIn.SignInAsync(user, isPersistent: request.RememberMe);
         var path = role switch
         {
-            Roles.Patient => "/Dashboard/Patient",
+            Roles.Patient => "/",
             Roles.Doctor => "/Dashboard/Doctor",
-            Roles.Admin => "/Dashboard/Admin",
+            Roles.Admin => "/Admin/Overview",
             _ => "/"
         };
         return ServiceResult<SignInResultDto>.Ok(new SignInResultDto(user.Id, role, path));

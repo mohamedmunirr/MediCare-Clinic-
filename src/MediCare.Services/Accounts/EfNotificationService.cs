@@ -2,6 +2,7 @@ using MediCare.Data;
 using MediCare.Data.Entities;
 using MediCare.Data.Enums;
 using MediCare.Services.Contracts.Accounts;
+using MediCare.Services.Contracts.Admin;
 using MediCare.Services.Contracts.Common;
 using MediCare.Services.Contracts.Dtos;
 using Microsoft.EntityFrameworkCore;
@@ -16,16 +17,18 @@ public sealed class EfNotificationService : INotificationService
     private readonly IRealtimeNotifier _realtime;
     private readonly ISmsSender _sms;
     private readonly IEmailSender _email;
+    private readonly IClinicSettingsService? _settings;
     private readonly ILogger<EfNotificationService> _log;
 
     public EfNotificationService(ApplicationDbContext db, IRealtimeNotifier realtime, ISmsSender sms,
-        IEmailSender email, ILogger<EfNotificationService> log)
+        IEmailSender email, ILogger<EfNotificationService> log, IClinicSettingsService? settings = null)
     {
         _db = db;
         _realtime = realtime;
         _sms = sms;
         _email = email;
         _log = log;
+        _settings = settings;
     }
 
     // Contract requirement: notification failures must never fail the feature that published the event.
@@ -69,14 +72,31 @@ public sealed class EfNotificationService : INotificationService
             return;
         }
 
+        // Admin Settings can switch external channels off for everyone; missing settings keep both on.
+        var smsEnabled = true;
+        var emailEnabled = true;
+        if (_settings is not null)
+        {
+            try
+            {
+                var settings = await _settings.GetAsync(ct);
+                smsEnabled = settings.SmsEnabled;
+                emailEnabled = settings.EmailEnabled;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _log.LogWarning(ex, "Clinic notification settings could not be read; external channels stay enabled.");
+            }
+        }
+
         try
         {
             var preferences = await GetPreferencesAsync(request.UserId, ct);
             if (preferences.InApp)
-                await TrySendAsync("in-app", request.UserId, () => _realtime.PushAsync(request.UserId, request.Title, request.Body, ct));
-            if (preferences.Sms)
+                await TrySendAsync("in-app", request.UserId, () => _realtime.PushAsync(request.UserId, request.Title, request.Body, request.Link, ct));
+            if (preferences.Sms && smsEnabled)
                 await TrySendAsync("SMS", request.UserId, () => _sms.SendAsync(request.UserId, request.Body, ct));
-            if (preferences.Email)
+            if (preferences.Email && emailEnabled)
                 await TrySendAsync("email", request.UserId, () => _email.SendAsync(request.UserId, request.Title, request.Body, ct));
         }
         catch (Exception ex)

@@ -31,6 +31,7 @@ public class AppointmentFactory : IAppointmentFactory
             StartUtc = r.StartUtc,
             EndUtc = r.StartUtc.AddMinutes(minutes),
             Type = r.Type,
+            Mode = r.Mode,
             Reason = string.IsNullOrWhiteSpace(r.Reason) ? null : r.Reason.Trim(),
             Status = AppointmentStatus.Pending,
             Fee = doctor.ConsultationFee * FeeMultiplier[r.Type],

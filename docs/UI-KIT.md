@@ -33,7 +33,7 @@ Layout and spacing come from Bootstrap 5.3.3 (grid and utilities builds only, fr
 
 ## Theme
 
-Colours are tokens on `:root` (`--sand`, `--paper`, `--ink`, `--blue`, `--mist`, ...). Dark mode follows the system setting, and the top-bar toggle overrides it with `data-theme="light|dark"` on `<html>`, remembered in `localStorage`. Never hard-code a colour in a page: use a token, so both themes work.
+Colours are tokens on `:root` (`--sand`, `--paper`, `--ink`, `--blue`, `--mist`, ...). When Admin Settings → **Allow dark mode** is on, dark mode follows the system setting and the top-bar toggle overrides it with `data-theme="light|dark"` on `<html>`, remembered in `localStorage["mc.theme"]`. When **Allow dark mode** is off, the layout forces `data-theme="light"` and light `color-scheme`, omits the toggle, and does not use `mc.theme`. Never hard-code a colour in a page: use a token, so both themes work. The header brand/title use the configured `ClinicName`.
 
 Text contrast: `--muted` is for text on cards (`--paper`) only. On the page background or tinted tiles use `--muted-2`, or the `muted` class, which now uses it.
 
